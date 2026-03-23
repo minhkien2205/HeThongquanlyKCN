@@ -1,0 +1,7 @@
+{
+  "name": "GIS Industrial Zone Manager",
+  "description": "Hệ thống quản lý khu công nghiệp cấp tỉnh dựa trên bản đồ GIS, hỗ trợ giám sát và báo cáo tổng quan.",
+  "requestFramePermissions": [
+    "geolocation"
+  ]
+}
