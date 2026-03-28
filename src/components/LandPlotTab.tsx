@@ -24,6 +24,7 @@ import {
 import { motion, AnimatePresence } from 'motion/react';
 import { LandPlot, LandPlotStatus, UserRole, IndustrialZone } from '../types';
 import { LandPlotEditModal } from './LandPlotEditModal';
+import { toast } from 'sonner';
 
 interface LandPlotTabProps {
   zoneId: string;
@@ -54,6 +55,8 @@ export const LandPlotTab: React.FC<LandPlotTabProps> = ({
   const [isMergeModalOpen, setIsMergeModalOpen] = useState(false);
   const [isEditModalOpen, setIsEditModalOpen] = useState(false);
   const [activePlot, setActivePlot] = useState<LandPlot | null>(null);
+  const [deleteConfirmation, setDeleteConfirmation] = useState<LandPlot | null>(null);
+  const [expandedPlotId, setExpandedPlotId] = useState<string | null>(null);
 
   // Filtering logic
   const filteredPlots = useMemo(() => {
@@ -69,7 +72,7 @@ export const LandPlotTab: React.FC<LandPlotTabProps> = ({
   const stats = useMemo(() => {
     return {
       total: filteredPlots.length,
-      totalArea: filteredPlots.reduce((sum, p) => sum + p.area_ha, 0).toFixed(2)
+      totalArea: (filteredPlots.reduce((sum, p) => sum + (p.area_ha || 0), 0)).toFixed(2)
     };
   }, [filteredPlots]);
 
@@ -98,15 +101,19 @@ export const LandPlotTab: React.FC<LandPlotTabProps> = ({
 
   const handleDeletePlot = (plot: LandPlot) => {
     if (plot.status === 'leased' || plot.status === 'negotiating') {
-      alert('Không thể xóa lô đất đang có doanh nghiệp thuê hoặc đang đàm phán.');
+      toast.error('Không thể xóa lô đất đang có doanh nghiệp thuê hoặc đang đàm phán.');
       return;
     }
-    if (window.confirm(`Bạn có chắc chắn muốn xóa lô đất ${plot.code}? Đây là thao tác xóa mềm.`)) {
-      const newPlots = plots.filter(p => p.id !== plot.id);
-      onUpdatePlots(newPlots);
-      // Log audit would go here
-      console.log(`Audit Log: User deleted land plot ${plot.code}`);
-    }
+    setDeleteConfirmation(plot);
+  };
+
+  const confirmDeletePlot = (plot: LandPlot) => {
+    const newPlots = plots.filter(p => p.id !== plot.id);
+    onUpdatePlots(newPlots);
+    setDeleteConfirmation(null);
+    toast.success(`Đã xóa lô đất ${plot.code} thành công`);
+    // Log audit would go here
+    console.log(`Audit Log: User deleted land plot ${plot.code}`);
   };
 
   return (
@@ -171,7 +178,7 @@ export const LandPlotTab: React.FC<LandPlotTabProps> = ({
                   setActivePlot(plot);
                   setIsSplitModalOpen(true);
                 } else {
-                  alert('Chỉ có thể tách thửa đối với lô đất ở trạng thái "Sẵn sàng cho thuê".');
+                  toast.error('Chỉ có thể tách thửa đối với lô đất ở trạng thái "Sẵn sàng cho thuê".');
                 }
               }}
               className="flex items-center gap-2 px-4 py-2 bg-white border border-slate-200 rounded-lg text-sm font-bold text-slate-700 hover:bg-slate-50 transition-all shadow-sm"
@@ -254,79 +261,148 @@ export const LandPlotTab: React.FC<LandPlotTabProps> = ({
               {filteredPlots.map((plot) => {
                 const badge = getStatusBadge(plot.status);
                 return (
-                  <tr 
-                    key={plot.id} 
-                    className={`hover:bg-slate-50 transition-colors ${selectedPlots.includes(plot.id) ? 'bg-blue-50/30' : ''}`}
-                  >
-                    <td className="px-6 py-4">
-                      <input 
-                        type="checkbox" 
-                        checked={selectedPlots.includes(plot.id)}
-                        onChange={() => handleSelectPlot(plot.id)}
-                        className="rounded border-slate-300 text-blue-600 focus:ring-blue-500"
-                      />
-                    </td>
-                    <td className="px-6 py-4">
-                      <span className="font-mono text-xs font-bold text-slate-900 bg-slate-100 px-2 py-1 rounded border border-slate-200">
-                        {plot.code}
-                      </span>
-                    </td>
-                    <td className="px-6 py-4 text-sm font-medium text-slate-700">{plot.name || '-'}</td>
-                    <td className="px-6 py-4 text-sm font-bold text-slate-900">{plot.area_ha}</td>
-                    <td className="px-6 py-4 text-sm text-slate-600">{plot.unit_price ? `${plot.unit_price} tỷ` : '-'}</td>
-                    <td className="px-6 py-4">
-                      <span className={`px-2 py-1 rounded-md text-[10px] font-bold uppercase tracking-wider border ${badge.color}`}>
-                        {badge.label}
-                      </span>
-                    </td>
-                    <td className="px-6 py-4 text-sm text-slate-600">
-                      {['negotiating', 'leased'].includes(plot.status) ? (
-                        <div className="flex flex-col gap-0.5">
-                          <div className="flex items-center gap-2">
-                            <div className="w-6 h-6 rounded-full bg-slate-100 flex items-center justify-center text-[10px] font-bold text-slate-500 shrink-0">
-                              {(plot.leaseHistory?.find(c => c.id === plot.currentContractId)?.enterpriseName || plot.owner || '-').charAt(0)}
+                  <React.Fragment key={plot.id}>
+                    <tr 
+                      className={`hover:bg-slate-50 transition-colors ${selectedPlots.includes(plot.id) ? 'bg-blue-50/30' : ''}`}
+                    >
+                      <td className="px-6 py-4">
+                        <input 
+                          type="checkbox" 
+                          checked={selectedPlots.includes(plot.id)}
+                          onChange={() => handleSelectPlot(plot.id)}
+                          className="rounded border-slate-300 text-blue-600 focus:ring-blue-500"
+                        />
+                      </td>
+                      <td className="px-6 py-4">
+                        <span className="font-mono text-xs font-bold text-slate-900 bg-slate-100 px-2 py-1 rounded border border-slate-200">
+                          {plot.code}
+                        </span>
+                      </td>
+                      <td className="px-6 py-4 text-sm font-medium text-slate-700">{plot.name || '-'}</td>
+                      <td className="px-6 py-4 text-sm font-bold text-slate-900">{plot.area_ha}</td>
+                      <td className="px-6 py-4 text-sm text-slate-600">{plot.unit_price ? `${plot.unit_price} tỷ` : '-'}</td>
+                      <td className="px-6 py-4">
+                        <span className={`px-2 py-1 rounded-md text-[10px] font-bold uppercase tracking-wider border ${badge.color}`}>
+                          {badge.label}
+                        </span>
+                      </td>
+                      <td className="px-6 py-4 text-sm text-slate-600">
+                        {['negotiating', 'leased'].includes(plot.status) ? (
+                          <div className="flex flex-col gap-0.5">
+                            <div className="flex items-center gap-2">
+                              <div className="w-6 h-6 rounded-full bg-slate-100 flex items-center justify-center text-[10px] font-bold text-slate-500 shrink-0">
+                                {(plot.leaseHistory?.find(c => c.id === plot.currentContractId)?.enterpriseName || plot.owner || '-').charAt(0)}
+                              </div>
+                              <span className="font-bold text-slate-900 truncate max-w-[120px]">
+                                {plot.leaseHistory?.find(c => c.id === plot.currentContractId)?.enterpriseName || plot.owner || '-'}
+                              </span>
                             </div>
-                            <span className="font-bold text-slate-900 truncate max-w-[120px]">
-                              {plot.leaseHistory?.find(c => c.id === plot.currentContractId)?.enterpriseName || plot.owner || '-'}
-                            </span>
+                            {plot.status === 'leased' && plot.currentContractId && (
+                              <span className="text-[10px] text-blue-600 font-bold ml-8">
+                                HĐ: {plot.leaseHistory?.find(c => c.id === plot.currentContractId)?.contractNumber}
+                              </span>
+                            )}
                           </div>
-                          {plot.status === 'leased' && plot.currentContractId && (
-                            <span className="text-[10px] text-blue-600 font-bold ml-8">
-                              HĐ: {plot.leaseHistory?.find(c => c.id === plot.currentContractId)?.contractNumber}
-                            </span>
+                        ) : '-'}
+                      </td>
+                      <td className="px-6 py-4 text-right">
+                        <div className="flex items-center justify-end gap-2">
+                          <button 
+                            onClick={() => setExpandedPlotId(expandedPlotId === plot.id ? null : plot.id)}
+                            className={`p-2 rounded-lg transition-all ${expandedPlotId === plot.id ? 'bg-blue-100 text-blue-600' : 'hover:bg-slate-100 text-slate-400'}`}
+                            title="Xem lịch sử thuê"
+                          >
+                            <History size={16} />
+                          </button>
+                          <button 
+                            onClick={() => onViewOnMap(plot)}
+                            title="Xem trên bản đồ"
+                            className="p-2 text-slate-400 hover:text-blue-600 hover:bg-blue-50 rounded-lg transition-all"
+                          >
+                            <MapPin size={16} />
+                          </button>
+                          {(role === 'admin' || role === 'can_bo') && (
+                            <>
+                              <button 
+                                onClick={() => {
+                                  setActivePlot(plot);
+                                  setIsEditModalOpen(true);
+                                }}
+                                title="Sửa thông tin"
+                                className="p-2 text-slate-400 hover:text-amber-600 hover:bg-amber-50 rounded-lg transition-all"
+                              >
+                                <Edit2 size={16} />
+                              </button>
+                              <button 
+                                onClick={() => handleDeletePlot(plot)}
+                                title="Xóa lô đất"
+                                className="p-2 text-slate-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition-all"
+                              >
+                                <Trash2 size={16} />
+                              </button>
+                            </>
                           )}
                         </div>
-                      ) : '-'}
-                    </td>
-                    <td className="px-6 py-4 text-right">
-                      <div className="flex items-center justify-end gap-2">
-                        <button 
-                          onClick={() => onViewOnMap(plot)}
-                          title="Xem trên bản đồ"
-                          className="p-2 text-slate-400 hover:text-blue-600 hover:bg-blue-50 rounded-lg transition-all"
-                        >
-                          <MapPin size={16} />
-                        </button>
-                        <button 
-                          onClick={() => {
-                            setActivePlot(plot);
-                            setIsEditModalOpen(true);
-                          }}
-                          title="Sửa thông tin"
-                          className="p-2 text-slate-400 hover:text-amber-600 hover:bg-amber-50 rounded-lg transition-all"
-                        >
-                          <Edit2 size={16} />
-                        </button>
-                        <button 
-                          onClick={() => handleDeletePlot(plot)}
-                          title="Xóa lô đất"
-                          className="p-2 text-slate-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition-all"
-                        >
-                          <Trash2 size={16} />
-                        </button>
-                      </div>
-                    </td>
-                  </tr>
+                      </td>
+                    </tr>
+                    {expandedPlotId === plot.id && (
+                      <tr className="bg-slate-50/50">
+                        <td colSpan={8} className="px-6 py-4">
+                          <motion.div 
+                            initial={{ opacity: 0, y: -10 }}
+                            animate={{ opacity: 1, y: 0 }}
+                            className="space-y-4"
+                          >
+                            <div className="flex items-center justify-between">
+                              <h4 className="text-[10px] font-black text-slate-400 uppercase tracking-widest flex items-center gap-2">
+                                <History size={14} />
+                                Lịch sử thuê đất & Hợp đồng
+                              </h4>
+                            </div>
+                            
+                            {plot.leaseHistory && plot.leaseHistory.length > 0 ? (
+                              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                                {plot.leaseHistory.map((contract) => (
+                                  <div key={contract.id} className="bg-white p-4 rounded-xl border border-slate-200 shadow-sm">
+                                    <div className="flex justify-between items-start mb-3">
+                                      <div>
+                                        <p className="text-sm font-bold text-slate-900">{contract.enterpriseName}</p>
+                                        <p className="text-[10px] text-slate-400 font-bold uppercase tracking-widest mt-0.5">Số HĐ: {contract.contractNumber}</p>
+                                      </div>
+                                      <span className={`px-2 py-0.5 rounded-lg text-[9px] font-black uppercase tracking-widest ${
+                                        contract.status === 'active' ? 'bg-emerald-100 text-emerald-700' : 
+                                        contract.status === 'expired' ? 'bg-slate-100 text-slate-700' : 'bg-red-100 text-red-700'
+                                      }`}>
+                                        {contract.status === 'active' ? 'Hiệu lực' : contract.status === 'expired' ? 'Hết hạn' : 'Chấm dứt'}
+                                      </span>
+                                    </div>
+                                    <div className="grid grid-cols-2 gap-4 text-[11px]">
+                                      <div className="flex items-center gap-2 text-slate-600">
+                                        <Calendar size={12} className="text-slate-400" />
+                                        <span>{contract.startDate} - {contract.endDate}</span>
+                                      </div>
+                                      <div className="flex items-center gap-2 text-slate-600">
+                                        <Maximize2 size={12} className="text-slate-400" />
+                                        <span>Diện tích: {contract.actualArea} ha</span>
+                                      </div>
+                                    </div>
+                                    <div className="mt-3 pt-3 border-t border-slate-50 flex justify-end gap-2">
+                                      <button className="text-[10px] font-black uppercase tracking-widest text-blue-600 hover:underline">Tải HĐ (PDF)</button>
+                                      <button className="text-[10px] font-black uppercase tracking-widest text-slate-400 hover:text-slate-600">Chi tiết</button>
+                                    </div>
+                                  </div>
+                                ))}
+                              </div>
+                            ) : (
+                              <div className="py-8 text-center bg-white border border-dashed border-slate-200 rounded-xl">
+                                <p className="text-xs text-slate-400 italic">Chưa có lịch sử thuê đất.</p>
+                              </div>
+                            )}
+                          </motion.div>
+                        </td>
+                      </tr>
+                    )}
+                  </React.Fragment>
                 );
               })}
               {filteredPlots.length === 0 && (
@@ -424,6 +500,50 @@ export const LandPlotTab: React.FC<LandPlotTabProps> = ({
               setSelectedPlots([]);
             }}
           />
+        )}
+      </AnimatePresence>
+
+      {/* Delete Confirmation Modal */}
+      <AnimatePresence>
+        {deleteConfirmation && (
+          <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm">
+            <motion.div 
+              initial={{ opacity: 0, scale: 0.95 }}
+              animate={{ opacity: 1, scale: 1 }}
+              exit={{ opacity: 0, scale: 0.95 }}
+              className="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-md overflow-hidden"
+            >
+              <div className="p-6">
+                <div className="flex items-center gap-4 mb-6">
+                  <div className="w-12 h-12 rounded-full bg-red-100 flex items-center justify-center text-red-600">
+                    <Trash2 size={24} />
+                  </div>
+                  <div>
+                    <h3 className="text-xl font-black text-slate-900 tracking-tight">Xác nhận xóa lô đất</h3>
+                    <p className="text-sm text-slate-500">Hành động này không thể hoàn tác.</p>
+                  </div>
+                </div>
+                <p className="text-slate-600 mb-8">
+                  Bạn có chắc chắn muốn xóa lô đất <span className="font-bold text-slate-900">{deleteConfirmation.code}</span>? 
+                  Mọi dữ liệu liên quan sẽ bị gỡ bỏ khỏi hệ thống.
+                </p>
+                <div className="flex items-center gap-3">
+                  <button 
+                    onClick={() => setDeleteConfirmation(null)}
+                    className="flex-1 px-4 py-3 bg-slate-100 text-slate-700 rounded-xl font-bold text-sm hover:bg-slate-200 transition-all"
+                  >
+                    Hủy bỏ
+                  </button>
+                  <button 
+                    onClick={() => confirmDeletePlot(deleteConfirmation)}
+                    className="flex-1 px-4 py-3 bg-red-600 text-white rounded-xl font-bold text-sm hover:bg-red-700 transition-all shadow-lg shadow-red-600/20"
+                  >
+                    Xác nhận xóa
+                  </button>
+                </div>
+              </div>
+            </motion.div>
+          </div>
         )}
       </AnimatePresence>
     </div>
@@ -525,7 +645,7 @@ const AddPlotModal = ({ onClose, onSave }: { onClose: () => void, onSave: (plot:
               zoneId: '',
               code: formData.code,
               name: formData.name,
-              area_ha: parseFloat(formData.area),
+              area_ha: parseFloat(formData.area) || 0,
               status: formData.status,
               usage_type: formData.usage,
               boundary: [],
@@ -644,14 +764,14 @@ const SplitPlotModal = ({ plot, onClose, onSave }: { plot: LandPlot, onClose: ()
                 zoneId: plot.zoneId,
                 code: `${plot.code}-${idx + 1}`,
                 name: `${plot.name} (Tách ${idx + 1})`,
-                area_ha: parseFloat(area),
+                area_ha: parseFloat(area) || 0,
                 status: 'ready',
                 usage_type: plot.usage_type,
                 boundary: [],
                 last_updated: new Date().toISOString()
               }));
               onSave(archivedParent, children);
-              alert('Tách thửa thành công. Đã gửi yêu cầu cập nhật bản đồ GIS cho Quản trị viên.');
+              toast.success('Tách thửa thành công. Đã gửi yêu cầu cập nhật bản đồ GIS cho Quản trị viên.');
             }}
             className="px-8 py-2 bg-orange-600 text-white rounded-lg text-sm font-bold hover:bg-orange-700 transition-all shadow-lg shadow-orange-600/20 disabled:opacity-50"
           >
@@ -667,7 +787,7 @@ const MergePlotModal = ({ selectedPlots, onClose, onSave }: { selectedPlots: Lan
   const [newCode, setNewCode] = useState('');
   const [newName, setNewName] = useState('');
   
-  const totalArea = selectedPlots.reduce((sum, p) => sum + p.area_ha, 0);
+  const totalArea = selectedPlots.reduce((sum, p) => sum + (p.area_ha || 0), 0);
   const firstUsage = selectedPlots[0]?.usage_type;
   const sameUsage = selectedPlots.every(p => p.usage_type === firstUsage);
   const noLeased = selectedPlots.every(p => p.status !== 'leased' && p.status !== 'negotiating');
@@ -768,7 +888,7 @@ const MergePlotModal = ({ selectedPlots, onClose, onSave }: { selectedPlots: Lan
                 last_updated: new Date().toISOString()
               };
               onSave(archivedComponents, newPlot);
-              alert('Gộp thửa thành công. Đã gửi yêu cầu cập nhật bản đồ GIS cho Quản trị viên.');
+              toast.success('Gộp thửa thành công. Đã gửi yêu cầu cập nhật bản đồ GIS cho Quản trị viên.');
             }}
             className="px-8 py-2 bg-blue-600 text-white rounded-lg text-sm font-bold hover:bg-blue-700 transition-all shadow-lg shadow-blue-600/20 disabled:opacity-50"
           >

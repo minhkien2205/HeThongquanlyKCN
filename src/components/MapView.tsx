@@ -13,10 +13,10 @@ import {
 import 'leaflet/dist/leaflet.css';
 import { useDebounce } from '../hooks/useDebounce';
 import L from 'leaflet';
-import { IndustrialZone, UserRole, GISLayerPoint, LandPlot } from '../types';
-import { LayoutGrid, AlertCircle, Users, X, Save, MapPin, Search, Filter, Layers, ChevronRight, Maximize, Activity, Info, Globe, Image as ImageIcon, Download, FileText, CheckCircle2, ExternalLink, Box, Ruler, Trash2, Factory, Building2 } from 'lucide-react';
+import { IndustrialZone, UserRole, GISLayerPoint, LandPlot, Enterprise } from '../types';
+import { LayoutGrid, AlertCircle, Users, X, Save, MapPin, Search, Filter, Layers, ChevronRight, Maximize, Activity, Info, Globe, Image as ImageIcon, Download, FileText, CheckCircle2, ExternalLink, Box, Ruler, Trash2, Factory, Building2, Wifi, WifiOff, AlertTriangle, RefreshCw } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
-import { MOCK_GIS_POINTS, MOCK_LAND_PLOTS } from '../data/mockData';
+import { MOCK_GIS_POINTS, MOCK_LAND_PLOTS, MOCK_ENTERPRISES } from '../data/mockData';
 
 // initial map state
 const INITIAL_CENTER: [number, number] = [21.0, 107.2];
@@ -37,31 +37,24 @@ let DefaultIcon = L.icon({
 
 L.Marker.prototype.options.icon = DefaultIcon;
 
-const MapController = ({ selectedZone, selectedPlot, selectedPoint, resetTrigger }: { selectedZone: IndustrialZone | null, selectedPlot: LandPlot | null, selectedPoint: GISLayerPoint | null, resetTrigger: number }) => {
+const MapController = ({ selectedZone, selectedPlot, selectedPoint, resetTrigger, hasSpatialData }: { selectedZone: IndustrialZone | null, selectedPlot: LandPlot | null, selectedPoint: GISLayerPoint | null, resetTrigger: number, hasSpatialData: boolean }) => {
   const map = useMap();
+  
   useEffect(() => {
-    if (map && selectedPlot && selectedPlot.boundary && selectedPlot.boundary.length > 0) {
+    if (!hasSpatialData || !map) return;
+    
+    if (selectedPlot && selectedPlot.boundary && selectedPlot.boundary.length > 0) {
       map.fitBounds(selectedPlot.boundary as any, { padding: [100, 100], animate: true });
-    } else if (map && selectedZone) {
-      if (selectedZone.boundary) {
+    } else if (selectedPoint && selectedPoint.toa_do) {
+      map.flyTo(selectedPoint.toa_do, 17, { animate: true });
+    } else if (selectedZone) {
+      if (selectedZone.boundary && selectedZone.boundary.length > 0) {
         map.fitBounds(selectedZone.boundary as any, { padding: [50, 50], animate: true });
-      } else {
+      } else if (selectedZone.toa_do) {
         map.setView(selectedZone.toa_do, 14, { animate: true });
       }
     }
-  }, [map, selectedZone, selectedPlot]);
-
-  useEffect(() => {
-    if (map && selectedPlot && selectedPlot.boundary && selectedPlot.boundary.length > 0) {
-      map.fitBounds(selectedPlot.boundary as any, { padding: [100, 100], animate: true });
-    }
-  }, [map, selectedPlot]);
-
-  useEffect(() => {
-    if (map && selectedPoint) {
-      map.flyTo(selectedPoint.toa_do, 17, { animate: true });
-    }
-  }, [map, selectedPoint]);
+  }, [map, selectedZone, selectedPlot, selectedPoint, hasSpatialData]);
 
   useEffect(() => {
     if (map && resetTrigger > 0) {
@@ -84,6 +77,8 @@ const MapEvents = ({ onMapClick, isAdding }: { onMapClick: (latlng: { lat: numbe
 };
 
 const CustomMarker: React.FC<{ zone: IndustrialZone, isSelected: boolean, onClick: () => void }> = ({ zone, isSelected, onClick }) => {
+  if (!zone.toa_do) return null;
+
   const color = zone.trang_thai === 'trong_nhieu' ? '#10b981' : 
                 zone.trang_thai === 'trung_binh' ? '#f59e0b' : '#ef4444';
   
@@ -120,7 +115,7 @@ const CustomMarker: React.FC<{ zone: IndustrialZone, isSelected: boolean, onClic
             <div className="flex justify-between items-center">
               <span className="text-slate-500">Tỷ lệ lấp đầy:</span>
               <span className="font-bold text-blue-600">
-                {((1 - zone.dien_tich_trong_ha / zone.tong_dien_tich_ha) * 100).toFixed(1)}%
+                {(zone.tong_dien_tich_ha > 0 ? ((1 - (zone.dien_tich_trong_ha || 0) / zone.tong_dien_tich_ha) * 100) : 0).toFixed(1)}%
               </span>
             </div>
             <div className="pt-2 mt-2 border-t border-slate-50">
@@ -201,9 +196,14 @@ export const MapView: React.FC<MapViewProps> = ({
     lo_dat: true
   });
   const [showLayerMenu, setShowLayerMenu] = useState(false);
-  const [activeTab, setActiveTab] = useState<'overview' | 'environment' | 'compliance' | 'license' | 'report'>('overview');
+  const [activeTab, setActiveTab] = useState<'overview' | 'environment' | 'compliance' | 'license' | 'report' | 'lease'>('overview');
   const [showGallery, setShowGallery] = useState(false);
   const [selectedPhoto, setSelectedPhoto] = useState<string | null>(null);
+
+  // Unhappy Case States
+  const [isMapServerConnected, setIsMapServerConnected] = useState(true);
+  const [spatialWarning, setSpatialWarning] = useState<string | null>(null);
+  const [mapError, setMapError] = useState<string | null>(null);
 
   const [formData, setFormData] = useState({
     ten_kcn: '',
@@ -345,22 +345,51 @@ export const MapView: React.FC<MapViewProps> = ({
       }
     });
 
+    // Search Enterprises
+    MOCK_ENTERPRISES.forEach(e => {
+      if (e.name.toLowerCase().includes(term)) {
+        results.push({ type: 'enterprise', data: e, label: e.name, sublabel: 'Doanh nghiệp' });
+      }
+    });
+
     return results.slice(0, 10);
   }, [debouncedSearch, zones]);
 
   const handleSelectSearchResult = (result: any) => {
     setShowSearchSuggestions(false);
     setMapSearch(result.label);
+    setSpatialWarning(null);
     
     if (result.type === 'zone') {
-      setSelectedZone(result.data);
+      const zone = result.data as IndustrialZone;
+      if (!zone.toa_do && (!zone.boundary || zone.boundary.length === 0)) {
+        setSpatialWarning("Thực thể này chưa được số hóa tọa độ trên bản đồ. Vui lòng cập nhật dữ liệu không gian.");
+      }
+      setSelectedZone(zone);
       setSelectedPlot(null);
       setSelectedPoint(null);
       setActiveTab('overview');
     } else if (result.type === 'point') {
-      setSelectedPoint(result.data);
+      const point = result.data as GISLayerPoint;
+      if (!point.toa_do) {
+        setSpatialWarning("Thực thể này chưa được số hóa tọa độ trên bản đồ. Vui lòng cập nhật dữ liệu không gian.");
+      }
+      setSelectedPoint(point);
       setSelectedZone(null);
       setSelectedPlot(null);
+      setActiveTab('overview');
+    } else if (result.type === 'enterprise') {
+      const enterprise = result.data as Enterprise;
+      const zone = zones.find(z => z.id === enterprise.industrialZoneId);
+      
+      if (!zone || (!zone.toa_do && (!zone.boundary || zone.boundary.length === 0))) {
+        setSpatialWarning("Thực thể này chưa được số hóa tọa độ trên bản đồ. Vui lòng cập nhật dữ liệu không gian.");
+      }
+      
+      // Still open panel
+      setSelectedZone(zone || null);
+      setSelectedPlot(null);
+      setSelectedPoint(null);
       setActiveTab('overview');
     }
   };
@@ -436,18 +465,28 @@ export const MapView: React.FC<MapViewProps> = ({
           zoomControl={false}
         >
           {mapType === 'streets' ? (
-            <TileLayer
-              attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
-              url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
-            />
+            isMapServerConnected && (
+              <TileLayer
+                attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
+                url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
+              />
+            )
           ) : (
-            <TileLayer
-              attribution='Tiles &copy; Esri &mdash; Source: Esri, i-cubed, USDA, USGS, AEX, GeoEye, Getmapping, Aerogrid, IGN, IGP, UPR-EGP, and the GIS User Community'
-              url="https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}"
-            />
+            isMapServerConnected && (
+              <TileLayer
+                attribution='Tiles &copy; Esri &mdash; Source: Esri, i-cubed, USDA, USGS, AEX, GeoEye, Getmapping, Aerogrid, IGN, IGP, UPR-EGP, and the GIS User Community'
+                url="https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}"
+              />
+            )
           )}
           
-          <MapController selectedZone={selectedZone} selectedPlot={selectedPlot} selectedPoint={selectedPoint} resetTrigger={resetTrigger} />
+          <MapController 
+            selectedZone={selectedZone} 
+            selectedPlot={selectedPlot} 
+            selectedPoint={selectedPoint} 
+            resetTrigger={resetTrigger} 
+            hasSpatialData={!spatialWarning}
+          />
           <MapEvents onMapClick={setNewZonePos} isAdding={isAdding} />
           <MapInteraction />
           
@@ -479,14 +518,14 @@ export const MapView: React.FC<MapViewProps> = ({
               {measureMode === 'distance' && (
                 <div className="absolute z-[1000] pointer-events-none" style={{ left: '50%', bottom: '100px', transform: 'translateX(-50%)' }}>
                   <div className="bg-slate-900 text-white px-4 py-2 rounded-full text-xs font-bold shadow-2xl border border-white/20">
-                    Tổng chiều dài: {(calculateDistance([...measurePoints, ...(tempPoint ? [tempPoint] : [])]) / 1000).toFixed(2)} km
+                    Tổng chiều dài: {((calculateDistance([...measurePoints, ...(tempPoint ? [tempPoint] : [])]) / 1000) || 0).toFixed(2)} km
                   </div>
                 </div>
               )}
               {measureMode === 'area' && measurePoints.length >= 3 && (
                 <div className="absolute z-[1000] pointer-events-none" style={{ left: '50%', bottom: '100px', transform: 'translateX(-50%)' }}>
                   <div className="bg-slate-900 text-white px-4 py-2 rounded-full text-xs font-bold shadow-2xl border border-white/20">
-                    Tổng diện tích: {(calculateArea([...measurePoints, ...(tempPoint ? [tempPoint] : [])]) / 10000).toFixed(2)} ha
+                    Tổng diện tích: {((calculateArea([...measurePoints, ...(tempPoint ? [tempPoint] : [])]) / 10000) || 0).toFixed(2)} ha
                   </div>
                 </div>
               )}
@@ -495,16 +534,18 @@ export const MapView: React.FC<MapViewProps> = ({
           
           {visibleLayers.kcn && zones.map(zone => (
             <React.Fragment key={zone.id}>
-              <CustomMarker 
-                zone={zone} 
-                isSelected={selectedZone?.id === zone.id}
-                onClick={() => {
-                  setSelectedZone(zone);
-                  setSelectedPlot(null);
-                  setActiveTab('overview');
-                }} 
-              />
-              {zone.boundary && (
+              {zone.toa_do && (
+                <CustomMarker 
+                  zone={zone} 
+                  isSelected={selectedZone?.id === zone.id}
+                  onClick={() => {
+                    setSelectedZone(zone);
+                    setSelectedPlot(null);
+                    setActiveTab('overview');
+                  }} 
+                />
+              )}
+              {zone.boundary && zone.boundary.length > 0 && (
                 <Polygon 
                   positions={zone.boundary}
                   pathOptions={{
@@ -548,6 +589,7 @@ export const MapView: React.FC<MapViewProps> = ({
 
           {/* Render GIS Points based on layers */}
           {MOCK_GIS_POINTS.map(point => {
+            if (!point.toa_do) return null;
             if (point.type === 'investor' && !visibleLayers.nha_dau_tu) return null;
             if (point.type === 'monitoring' && !visibleLayers.quan_trac) return null;
             if (point.type === 'alert' && !visibleLayers.canh_bao) return null;
@@ -595,6 +637,85 @@ export const MapView: React.FC<MapViewProps> = ({
             })} />
           )}
         </MapContainer>
+
+        {/* Connection Simulation Button */}
+        <div className="absolute top-4 left-4 z-[1000]">
+          <button 
+            onClick={() => {
+              if (isMapServerConnected) {
+                setIsMapServerConnected(false);
+                setMapError("Mất kết nối với Máy chủ Bản đồ. Vui lòng kiểm tra lại đường truyền hoặc liên hệ IT.");
+              } else {
+                setIsMapServerConnected(true);
+                setMapError(null);
+              }
+            }}
+            className={`p-3 rounded-xl shadow-xl transition-all ${isMapServerConnected ? 'bg-white/90 text-emerald-600' : 'bg-rose-600 text-white'}`}
+            title={isMapServerConnected ? "Mô phỏng mất kết nối" : "Khôi phục kết nối"}
+          >
+            {isMapServerConnected ? <Wifi size={20} /> : <WifiOff size={20} />}
+          </button>
+        </div>
+
+        {/* Map Error Overlay */}
+        <AnimatePresence>
+          {mapError && (
+            <motion.div 
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              className="absolute inset-0 z-[2000] bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4"
+            >
+              <div className="bg-white rounded-3xl shadow-2xl p-8 max-w-sm w-full text-center border border-slate-100">
+                <div className="w-16 h-16 bg-rose-50 text-rose-600 rounded-full flex items-center justify-center mx-auto mb-6">
+                  <WifiOff size={32} />
+                </div>
+                <h3 className="text-lg font-black text-slate-900 mb-2 italic font-serif">Lỗi kết nối</h3>
+                <p className="text-sm text-slate-500 font-medium leading-relaxed mb-8">
+                  {mapError}
+                </p>
+                <button 
+                  onClick={() => {
+                    setIsMapServerConnected(true);
+                    setMapError(null);
+                  }}
+                  className="w-full py-4 bg-slate-900 text-white rounded-2xl text-xs font-black uppercase tracking-widest flex items-center justify-center gap-3 hover:bg-slate-800 transition-all shadow-xl shadow-slate-900/20"
+                >
+                  <RefreshCw size={18} />
+                  Tải lại bản đồ
+                </button>
+              </div>
+            </motion.div>
+          )}
+        </AnimatePresence>
+
+        {/* Spatial Warning Toast */}
+        <AnimatePresence>
+          {spatialWarning && (
+            <motion.div 
+              initial={{ opacity: 0, y: -20, x: '-50%' }}
+              animate={{ opacity: 1, y: 0, x: '-50%' }}
+              exit={{ opacity: 0, y: -20, x: '-50%' }}
+              className="absolute top-20 left-1/2 z-[1500] w-full max-w-md px-4"
+            >
+              <div className="bg-amber-50 border border-amber-200 rounded-2xl p-4 shadow-2xl flex items-start gap-4">
+                <div className="p-2 bg-amber-100 text-amber-600 rounded-xl">
+                  <AlertTriangle size={20} />
+                </div>
+                <div className="flex-1">
+                  <p className="text-sm font-bold text-amber-900 leading-tight">Cảnh báo dữ liệu không gian</p>
+                  <p className="text-xs text-amber-700 mt-1 font-medium">{spatialWarning}</p>
+                </div>
+                <button 
+                  onClick={() => setSpatialWarning(null)}
+                  className="text-amber-400 hover:text-amber-600 transition-colors"
+                >
+                  <X size={18} />
+                </button>
+              </div>
+            </motion.div>
+          )}
+        </AnimatePresence>
 
         {/* Map Search Overlay */}
         <div className="absolute top-4 left-1/2 -translate-x-1/2 z-[1000] w-full max-w-md px-4">
@@ -833,13 +954,13 @@ export const MapView: React.FC<MapViewProps> = ({
                 <div className="p-3 bg-slate-50 rounded-2xl border border-slate-100">
                   <p className="text-[9px] text-slate-400 font-bold uppercase tracking-widest mb-1">Tổng quỹ đất</p>
                   <p className="text-sm font-black text-slate-900">
-                    {zones.reduce((acc, z) => acc + z.tong_dien_tich_ha, 0).toLocaleString()} ha
+                    {zones.reduce((acc, z) => acc + (z.tong_dien_tich_ha || 0), 0).toLocaleString()} ha
                   </p>
                 </div>
                 <div className="p-3 bg-emerald-50 rounded-2xl border border-emerald-100">
                   <p className="text-[9px] text-emerald-400 font-bold uppercase tracking-widest mb-1">Đất trống sẵn sàng</p>
                   <p className="text-sm font-black text-emerald-600">
-                    {zones.reduce((acc, z) => acc + z.dien_tich_trong_ha, 0).toLocaleString()} ha
+                    {zones.reduce((acc, z) => acc + (z.dien_tich_trong_ha || 0), 0).toLocaleString()} ha
                   </p>
                 </div>
               </div>
@@ -933,13 +1054,17 @@ export const MapView: React.FC<MapViewProps> = ({
                       <MapPin size={12} />
                       <span>
                         {selectedZone 
-                          ? `${selectedZone.toa_do.lat.toFixed(4)}, ${selectedZone.toa_do.lng.toFixed(4)}`
+                          ? (selectedZone.toa_do 
+                              ? `${(selectedZone.toa_do.lat ?? 0).toFixed(4)}, ${(selectedZone.toa_do.lng ?? 0).toFixed(4)}`
+                              : 'Chưa có tọa độ')
                           : selectedPlot
-                          ? (selectedPlot.boundary && selectedPlot.boundary.length > 0 
-                              ? `${selectedPlot.boundary[0][0].toFixed(4)}, ${selectedPlot.boundary[0][1].toFixed(4)}`
+                          ? (selectedPlot.boundary && selectedPlot.boundary.length > 0 && selectedPlot.boundary[0]
+                              ? `${(selectedPlot.boundary[0][0] ?? 0).toFixed(4)}, ${(selectedPlot.boundary[0][1] ?? 0).toFixed(4)}`
                               : 'Chưa có tọa độ')
                           : selectedPoint
-                          ? `${selectedPoint.toa_do.lat.toFixed(4)}, ${selectedPoint.toa_do.lng.toFixed(4)}`
+                          ? (selectedPoint.toa_do 
+                              ? `${(selectedPoint.toa_do.lat ?? 0).toFixed(4)}, ${(selectedPoint.toa_do.lng ?? 0).toFixed(4)}`
+                              : 'Chưa có tọa độ')
                           : 'N/A'
                         }
                       </span>
@@ -974,7 +1099,8 @@ export const MapView: React.FC<MapViewProps> = ({
                   { id: 'environment', label: 'Môi trường' },
                   { id: 'compliance', label: 'Tuân thủ' },
                   { id: 'license', label: 'Giấy phép' },
-                  { id: 'report', label: 'Báo cáo' }
+                  { id: 'report', label: 'Báo cáo' },
+                  ...(selectedPlot ? [{ id: 'lease', label: 'Hợp đồng' }] : [])
                 ].map(tab => (
                   <button
                     key={tab.id}
@@ -1012,7 +1138,7 @@ export const MapView: React.FC<MapViewProps> = ({
                               <div className="p-4 bg-slate-50 rounded-2xl border border-slate-100">
                                 <p className="text-[9px] text-slate-400 font-bold uppercase tracking-widest mb-1">Tỷ lệ lấp đầy</p>
                                 <p className="text-xl font-black text-blue-600">
-                                  {((1 - selectedZone.dien_tich_trong_ha / selectedZone.tong_dien_tich_ha) * 100).toFixed(1)}%
+                                  {(selectedZone.tong_dien_tich_ha > 0 ? ((1 - selectedZone.dien_tich_trong_ha / selectedZone.tong_dien_tich_ha) * 100) : 0).toFixed(1)}%
                                 </p>
                               </div>
                               <div className="p-4 bg-emerald-50 rounded-2xl border border-emerald-100">
@@ -1235,6 +1361,68 @@ export const MapView: React.FC<MapViewProps> = ({
                         ))}
                       </div>
                     )}
+
+                    {activeTab === 'lease' && selectedPlot && (
+                      <div className="space-y-6">
+                        <section className="space-y-4">
+                          <h4 className="text-[10px] font-black text-slate-400 uppercase tracking-widest flex items-center gap-2">
+                            <FileText size={14} />
+                            Lịch sử thuê đất
+                          </h4>
+                          <div className="space-y-3">
+                            {selectedPlot.leaseHistory && selectedPlot.leaseHistory.length > 0 ? (
+                              selectedPlot.leaseHistory.map((contract) => (
+                                <div key={contract.id} className="p-4 bg-white border border-slate-100 rounded-2xl">
+                                  <div className="flex justify-between items-start mb-2">
+                                    <div>
+                                      <p className="text-xs font-bold text-slate-900">{contract.enterpriseName}</p>
+                                      <p className="text-[10px] text-slate-400 font-bold uppercase tracking-widest mt-0.5">
+                                        Số HĐ: {contract.contractNumber}
+                                      </p>
+                                    </div>
+                                    <span className={`px-2 py-0.5 rounded-lg text-[9px] font-black uppercase tracking-widest ${
+                                      contract.status === 'active' ? 'bg-emerald-100 text-emerald-700' : 
+                                      contract.status === 'expired' ? 'bg-slate-100 text-slate-700' : 'bg-rose-100 text-rose-700'
+                                    }`}>
+                                      {contract.status === 'active' ? 'Hiệu lực' : 
+                                       contract.status === 'expired' ? 'Hết hạn' : 'Chấm dứt'}
+                                    </span>
+                                  </div>
+                                  <div className="grid grid-cols-2 gap-4 mt-3 pt-3 border-t border-slate-50">
+                                    <div>
+                                      <p className="text-[9px] text-slate-400 font-bold uppercase tracking-widest">Diện tích thuê</p>
+                                      <p className="text-xs font-bold text-slate-700">{contract.actualArea} ha</p>
+                                    </div>
+                                    <div>
+                                      <p className="text-[9px] text-slate-400 font-bold uppercase tracking-widest">Thời hạn</p>
+                                      <p className="text-xs font-bold text-slate-700">
+                                        {new Date(contract.startDate).toLocaleDateString('vi-VN')} - {new Date(contract.endDate).toLocaleDateString('vi-VN')}
+                                      </p>
+                                    </div>
+                                  </div>
+                                </div>
+                              ))
+                            ) : (
+                              <div className="text-center py-12 bg-slate-50 rounded-3xl border border-dashed border-slate-200">
+                                <Box className="mx-auto text-slate-300 mb-3" size={32} />
+                                <p className="text-xs text-slate-400 italic">Chưa có lịch sử thuê đất cho lô này.</p>
+                              </div>
+                            )}
+                          </div>
+                        </section>
+
+                        {selectedPlot.status === 'available' && (
+                          <div className="p-4 bg-blue-50 border border-blue-100 rounded-2xl">
+                            <p className="text-xs text-blue-700 leading-relaxed">
+                              Lô đất này hiện đang <strong>Sẵn sàng</strong>. Bạn có thể bắt đầu quy trình đàm phán hoặc lập hợp đồng mới.
+                            </p>
+                            <button className="mt-3 w-full py-2 bg-blue-600 text-white rounded-xl text-[10px] font-black uppercase tracking-widest hover:bg-blue-700 transition-all">
+                              Lập hợp đồng mới
+                            </button>
+                          </div>
+                        )}
+                      </div>
+                    )}
                   </motion.div>
                 </AnimatePresence>
               </div>
@@ -1410,7 +1598,7 @@ export const MapView: React.FC<MapViewProps> = ({
                     <div className="flex items-center justify-between text-[11px]">
                       <span className="text-slate-500 font-medium">Tỷ lệ lấp đầy</span>
                       <span className="font-bold text-blue-600">
-                        {((1 - selectedZone.dien_tich_trong_ha / selectedZone.tong_dien_tich_ha) * 100).toFixed(1)}%
+                        {(selectedZone.tong_dien_tich_ha > 0 ? ((1 - selectedZone.dien_tich_trong_ha / selectedZone.tong_dien_tich_ha) * 100) : 0).toFixed(1)}%
                       </span>
                     </div>
                   </div>

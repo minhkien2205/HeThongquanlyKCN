@@ -29,11 +29,33 @@ import {
   Download,
   Monitor,
   Globe,
-  AlertTriangle
+  AlertTriangle,
+  Mail,
+  MessageSquare,
+  Shield,
+  FileUp,
+  Eye,
+  EyeOff,
+  Send,
+  BellRing,
+  Clock,
+  FileText,
+  ToggleLeft,
+  ToggleRight,
+  Bell,
+  Database,
+  Map,
+  Layers,
+  Activity,
+  CheckCircle,
+  UploadCloud,
+  ArrowRight
 } from 'lucide-react';
-import { MOCK_USERS, MOCK_ROLES, MOCK_ZONES, MOCK_MASTER_DATA, MOCK_SYSTEM_CONFIG } from '../data/mockData';
-import { User, Role, RolePermission, LoginLog, MasterDataCategory, MasterDataItem, IndustrialZone, ManagementUnit, Department, SystemConfig } from '../types';
+import { MOCK_ROLES, MOCK_ZONES, MOCK_MASTER_DATA, MOCK_SYSTEM_CONFIG, PERMISSION_GROUPS, MOCK_SLA_RULES, MOCK_NOTIFICATION_TEMPLATES } from '../data/mockData';
+import { User, Role, RolePermission, LoginLog, MasterDataCategory, MasterDataItem, IndustrialZone, ManagementUnit, Department, SystemConfig, SLARule, NotificationTemplate } from '../types';
 import { useAuth } from '../AuthContext';
+import { useConfig } from '../ConfigContext';
+import { toast } from 'sonner';
 
 type AdminTab = 
   | 'general' 
@@ -41,6 +63,8 @@ type AdminTab =
   | 'rbac' 
   | 'structure' 
   | 'categories' 
+  | 'notification-sla'
+  | 'gis-management'
   | 'security';
 
 interface AuditLog {
@@ -72,37 +96,15 @@ const TABS: TabItem[] = [
   { id: 'rbac', label: 'Phân quyền và RBAC', icon: ShieldCheck },
   { id: 'structure', label: 'Cơ cấu tổ chức & KCN', icon: Layout },
   { id: 'categories', label: 'Danh mục dùng chung', icon: ListTree },
+  { id: 'notification-sla', label: 'Thông báo & SLA', icon: Bell },
+  { id: 'gis-management', label: 'Quản lý dữ liệu GIS & Layer', icon: Globe },
   { id: 'security', label: 'Bảo mật và Audit', icon: Lock },
 ];
 
 export const SystemAdmin: React.FC = () => {
-  const { user: loggedInUser } = useAuth();
+  const { user: loggedInUser, hasPermission } = useAuth();
   const [activeTab, setActiveTab] = useState<AdminTab>('general');
   const [zones, setZones] = useState<IndustrialZone[]>(MOCK_ZONES);
-
-  // RBAC Check: Only Super Admin and Admin can access System Admin
-  const hasAdminAccess = loggedInUser?.role === 'Super Admin' || loggedInUser?.role === 'Admin' || loggedInUser?.role === 'Quản trị viên';
-  
-  if (!hasAdminAccess) {
-    return (
-      <div className="flex flex-col items-center justify-center h-full bg-slate-50 p-8">
-        <div className="w-24 h-24 bg-red-100 rounded-full flex items-center justify-center text-red-600 mb-6">
-          <ShieldAlert size={48} />
-        </div>
-        <h2 className="text-4xl font-black text-slate-900 mb-2 font-serif italic tracking-tighter">403 Forbidden</h2>
-        <p className="text-slate-500 text-lg font-medium text-center max-w-md">
-          Bạn không có quyền truy cập vào module Quản trị hệ thống. Chỉ Super Admin mới có quyền quản lý cấu hình.
-        </p>
-        <button 
-          onClick={() => window.location.href = '/'}
-          className="mt-8 px-8 py-3 bg-slate-900 text-white rounded-xl font-bold uppercase tracking-widest text-xs hover:bg-slate-800 transition-all shadow-xl"
-        >
-          Quay lại Trang chủ
-        </button>
-      </div>
-    );
-  }
-
   const [auditLogs, setAuditLogs] = useState<AuditLog[]>([
     { 
       id: '1', 
@@ -184,6 +186,29 @@ export const SystemAdmin: React.FC = () => {
     },
   ]);
 
+  // RBAC Check: Only users with 'create' or 'edit' permission for system_admin can access System Admin
+  const hasAdminAccess = hasPermission('system_admin', 'view');
+  
+  if (!hasAdminAccess) {
+    return (
+      <div className="flex flex-col items-center justify-center h-full bg-slate-50 p-8">
+        <div className="w-24 h-24 bg-red-100 rounded-full flex items-center justify-center text-red-600 mb-6">
+          <ShieldAlert size={48} />
+        </div>
+        <h2 className="text-4xl font-black text-slate-900 mb-2 font-serif italic tracking-tighter">403 Forbidden</h2>
+        <p className="text-slate-500 text-lg font-medium text-center max-w-md">
+          Bạn không có quyền truy cập vào module Quản trị hệ thống. Chỉ Super Admin mới có quyền quản lý cấu hình.
+        </p>
+        <button 
+          onClick={() => window.location.href = '/'}
+          className="mt-8 px-8 py-3 bg-slate-900 text-white rounded-xl font-bold uppercase tracking-widest text-xs hover:bg-slate-800 transition-all shadow-xl"
+        >
+          Quay lại Trang chủ
+        </button>
+      </div>
+    );
+  }
+
   const addLog = (action: string, module: string, status: 'success' | 'warning' | 'error' = 'success') => {
     const newLog: AuditLog = {
       id: Math.random().toString(36).substr(2, 9),
@@ -216,6 +241,10 @@ export const SystemAdmin: React.FC = () => {
         return <OrganizationalStructure onUpdate={(msg) => addLog(msg, 'Cơ cấu tổ chức')} zones={zones} setZones={setZones} />;
       case 'categories':
         return <SharedCategories onUpdate={(cat) => addLog(`Cập nhật danh mục: ${cat}`, 'Danh mục')} />;
+      case 'notification-sla':
+        return <NotificationSLASettings onLog={addLog} />;
+      case 'gis-management':
+        return <GISManagement onLog={addLog} />;
       case 'security':
         return <SecurityAudit logs={auditLogs} />;
       default:
@@ -289,11 +318,37 @@ export const SystemAdmin: React.FC = () => {
 // --- Sub-components for each tab ---
 
 const GeneralConfig = ({ onSave }: { onSave: () => void }) => {
-  const [config, setConfig] = useState<SystemConfig>(MOCK_SYSTEM_CONFIG);
+  const { config: globalConfig, updateConfig } = useConfig();
+  const [config, setConfig] = useState<SystemConfig>(globalConfig);
   const [logoPreview, setLogoPreview] = useState<string | null>(config.logoUrl || null);
   const [faviconPreview, setFaviconPreview] = useState<string | null>(config.faviconUrl || null);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
+  const [isSaving, setIsSaving] = useState(false);
   const [errors, setErrors] = useState<Record<string, string>>({});
+  const [showSmtpPassword, setShowSmtpPassword] = useState(false);
+  const [showSmsApiKey, setShowSmsApiKey] = useState(false);
+  const [newFormat, setNewFormat] = useState('');
+
+  // Initialize SMS API Key from environment variable as per requirement
+  useEffect(() => {
+    const envSmsKey = (import.meta as any).env.VITE_SMS_API_KEY;
+    if (envSmsKey) {
+      setConfig(prev => ({
+        ...prev,
+        smsConfig: {
+          ...prev.smsConfig!,
+          apiKey: envSmsKey
+        }
+      }));
+    }
+  }, []);
+
+  const [testModal, setTestModal] = useState<{ show: boolean; type: 'email' | 'sms'; target: string }>({
+    show: false,
+    type: 'email',
+    target: ''
+  });
+  const [isTesting, setIsTesting] = useState(false);
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>, type: 'logo' | 'favicon') => {
     const file = e.target.files?.[0];
@@ -327,6 +382,25 @@ const GeneralConfig = ({ onSave }: { onSave: () => void }) => {
     reader.readAsDataURL(file);
   };
 
+  const handleTestConnection = async () => {
+    if (!testModal.target) {
+      toast.error(`Vui lòng nhập ${testModal.type === 'email' ? 'địa chỉ email' : 'số điện thoại'} thử nghiệm`);
+      return;
+    }
+
+    setIsTesting(true);
+    // Simulate API call
+    await new Promise(resolve => setTimeout(resolve, 2000));
+    
+    setIsTesting(false);
+    if (testModal.target.includes('error')) {
+      toast.error('Kết nối thất bại: Mã lỗi 500 - Server Unreachable');
+    } else {
+      toast.success('Kết nối thành công! Tin nhắn thử nghiệm đã được gửi.');
+      setTestModal({ ...testModal, show: false });
+    }
+  };
+
   const handleSave = () => {
     // Basic validation
     const newErrors: Record<string, string> = {};
@@ -334,22 +408,72 @@ const GeneralConfig = ({ onSave }: { onSave: () => void }) => {
     if (config.supportEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(config.supportEmail)) {
       newErrors.supportEmail = 'Email không hợp lệ';
     }
-    if (config.supportPhone && !/^0\d{9}$/.test(config.supportPhone)) {
-      newErrors.supportPhone = 'Số điện thoại không hợp lệ';
+    if (config.supportPhone && config.supportPhone.length < 3) {
+      newErrors.supportPhone = 'Số điện thoại quá ngắn';
+    }
+
+    // Validate System Parameters
+    if (config.parameters) {
+      if (isNaN(config.parameters.maxUploadSizeMB) || config.parameters.maxUploadSizeMB < 25 || config.parameters.maxUploadSizeMB > 75) {
+        newErrors.maxUploadSizeMB = 'Dung lượng phải từ 25MB đến 75MB';
+      }
+      if (isNaN(config.parameters.sessionTimeoutMinutes) || config.parameters.sessionTimeoutMinutes < 15 || config.parameters.sessionTimeoutMinutes > 30) {
+        newErrors.sessionTimeoutMinutes = 'Thời gian phải từ 15 đến 30 phút';
+      }
+      if (isNaN(config.parameters.maxLoginFailures) || config.parameters.maxLoginFailures < 5) {
+        newErrors.maxLoginFailures = 'Số lần phải từ 5 lần trở lên';
+      }
+      if (isNaN(config.parameters.passwordPolicy.minLength) || config.parameters.passwordPolicy.minLength < 8) {
+        newErrors.passwordPolicy_minLength = 'Độ dài tối thiểu phải từ 8 ký tự';
+      }
     }
 
     if (Object.keys(newErrors).length > 0) {
       setErrors(newErrors);
+      toast.error('Vui lòng kiểm tra lại các thông số cấu hình');
       return;
     }
 
-    onSave();
-    setSuccessMessage('Cập nhật cấu hình hệ thống thành công');
-    setTimeout(() => setSuccessMessage(null), 3000);
+    // Call backend to save and encrypt sensitive data
+    const saveConfig = async () => {
+      setIsSaving(true);
+      try {
+        const response = await fetch('/api/config/save', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ config })
+        });
+        
+        const contentType = response.headers.get('content-type');
+        if (!contentType || !contentType.includes('application/json')) {
+          const text = await response.text();
+          console.error('Server returned non-JSON response:', text.substring(0, 100));
+          throw new Error('Server returned invalid response format (HTML instead of JSON)');
+        }
+
+        if (!response.ok) {
+          const errorData = await response.json();
+          throw new Error(errorData.message || 'Failed to save config');
+        }
+        
+        const result = await response.json();
+        onSave();
+        updateConfig(config);
+        setSuccessMessage(result.message || 'Cập nhật cấu hình hệ thống thành công');
+        setTimeout(() => setSuccessMessage(null), 3000);
+      } catch (error) {
+        console.error('Error saving config:', error);
+        toast.error(error instanceof Error ? error.message : 'Lỗi khi lưu cấu hình lên server');
+      } finally {
+        setIsSaving(false);
+      }
+    };
+
+    saveConfig();
   };
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6 pb-20">
       {successMessage && (
         <motion.div 
           initial={{ opacity: 0, y: -20 }}
@@ -361,7 +485,7 @@ const GeneralConfig = ({ onSave }: { onSave: () => void }) => {
         </motion.div>
       )}
 
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         {/* System Info */}
         <div className="bg-white p-6 rounded-xl border border-slate-200 shadow-sm space-y-6">
           <h3 className="text-lg font-bold text-slate-900 flex items-center gap-2">
@@ -374,30 +498,41 @@ const GeneralConfig = ({ onSave }: { onSave: () => void }) => {
               <input 
                 type="text" 
                 value={config.appName} 
-                onChange={(e) => setConfig(prev => ({ ...prev, appName: e.target.value }))}
+                onChange={(e) => {
+                  setConfig(prev => ({ ...prev, appName: e.target.value }));
+                  if (errors.appName) setErrors(prev => ({ ...prev, appName: '' }));
+                }}
                 className={`w-full px-4 py-2 bg-slate-50 border rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/20 ${errors.appName ? 'border-red-500' : 'border-slate-200'}`} 
               />
               {errors.appName && <p className="text-[10px] text-red-500 font-bold">{errors.appName}</p>}
             </div>
-            <div className="space-y-1.5">
-              <label className="text-xs font-bold text-slate-500 uppercase tracking-wider">Email hỗ trợ</label>
-              <input 
-                type="email" 
-                value={config.supportEmail} 
-                onChange={(e) => setConfig(prev => ({ ...prev, supportEmail: e.target.value }))}
-                className={`w-full px-4 py-2 bg-slate-50 border rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/20 ${errors.supportEmail ? 'border-red-500' : 'border-slate-200'}`} 
-              />
-              {errors.supportEmail && <p className="text-[10px] text-red-500 font-bold">{errors.supportEmail}</p>}
-            </div>
-            <div className="space-y-1.5">
-              <label className="text-xs font-bold text-slate-500 uppercase tracking-wider">Số điện thoại hỗ trợ</label>
-              <input 
-                type="text" 
-                value={config.supportPhone} 
-                onChange={(e) => setConfig(prev => ({ ...prev, supportPhone: e.target.value }))}
-                className={`w-full px-4 py-2 bg-slate-50 border rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/20 ${errors.supportPhone ? 'border-red-500' : 'border-slate-200'}`} 
-              />
-              {errors.supportPhone && <p className="text-[10px] text-red-500 font-bold">{errors.supportPhone}</p>}
+            <div className="grid grid-cols-2 gap-4">
+              <div className="space-y-1.5">
+                <label className="text-xs font-bold text-slate-500 uppercase tracking-wider">Email hỗ trợ</label>
+                <input 
+                  type="email" 
+                  value={config.supportEmail} 
+                  onChange={(e) => {
+                    setConfig(prev => ({ ...prev, supportEmail: e.target.value }));
+                    if (errors.supportEmail) setErrors(prev => ({ ...prev, supportEmail: '' }));
+                  }}
+                  className={`w-full px-4 py-2 bg-slate-50 border rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/20 ${errors.supportEmail ? 'border-red-500' : 'border-slate-200'}`} 
+                />
+                {errors.supportEmail && <p className="text-[10px] text-red-500 font-bold">{errors.supportEmail}</p>}
+              </div>
+              <div className="space-y-1.5">
+                <label className="text-xs font-bold text-slate-500 uppercase tracking-wider">Số điện thoại hỗ trợ</label>
+                <input 
+                  type="text" 
+                  value={config.supportPhone} 
+                  onChange={(e) => {
+                    setConfig(prev => ({ ...prev, supportPhone: e.target.value }));
+                    if (errors.supportPhone) setErrors(prev => ({ ...prev, supportPhone: '' }));
+                  }}
+                  className={`w-full px-4 py-2 bg-slate-50 border rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/20 ${errors.supportPhone ? 'border-red-500' : 'border-slate-200'}`} 
+                />
+                {errors.supportPhone && <p className="text-[10px] text-red-500 font-bold">{errors.supportPhone}</p>}
+              </div>
             </div>
           </div>
         </div>
@@ -414,7 +549,7 @@ const GeneralConfig = ({ onSave }: { onSave: () => void }) => {
               <div className="relative group">
                 <div className="w-full aspect-video bg-slate-50 rounded-xl border-2 border-dashed border-slate-200 flex flex-col items-center justify-center overflow-hidden">
                   {logoPreview ? (
-                    <img src={logoPreview} alt="Logo Preview" className="max-h-full object-contain" />
+                    <img src={logoPreview} alt="Logo Preview" className="max-h-full object-contain" referrerPolicy="no-referrer" />
                   ) : (
                     <div className="text-center p-4">
                       <Plus size={24} className="mx-auto text-slate-400 mb-2" />
@@ -438,7 +573,7 @@ const GeneralConfig = ({ onSave }: { onSave: () => void }) => {
               <div className="relative group">
                 <div className="w-16 h-16 bg-slate-50 rounded-xl border-2 border-dashed border-slate-200 flex flex-col items-center justify-center overflow-hidden">
                   {faviconPreview ? (
-                    <img src={faviconPreview} alt="Favicon Preview" className="w-8 h-8 object-contain" />
+                    <img src={faviconPreview} alt="Favicon Preview" className="w-8 h-8 object-contain" referrerPolicy="no-referrer" />
                   ) : (
                     <Plus size={16} className="text-slate-400" />
                   )}
@@ -455,15 +590,442 @@ const GeneralConfig = ({ onSave }: { onSave: () => void }) => {
             </div>
           </div>
         </div>
+
+        {/* Email SMTP Configuration */}
+        <div className="bg-white p-6 rounded-xl border border-slate-200 shadow-sm space-y-6">
+          <div className="flex items-center justify-between">
+            <h3 className="text-lg font-bold text-slate-900 flex items-center gap-2">
+              <Mail size={20} className="text-blue-600" />
+              Cấu hình Email SMTP
+            </h3>
+            <button 
+              onClick={() => setTestModal({ show: true, type: 'email', target: '' })}
+              className="px-3 py-1.5 bg-slate-100 text-slate-600 rounded-lg text-xs font-bold hover:bg-slate-200 transition-colors flex items-center gap-2"
+            >
+              <Send size={14} />
+              Gửi Test
+            </button>
+          </div>
+          <div className="space-y-4">
+            <div className="grid grid-cols-3 gap-4">
+              <div className="col-span-2 space-y-1.5">
+                <label className="text-xs font-bold text-slate-500 uppercase tracking-wider">SMTP Server</label>
+                <input 
+                  type="text" 
+                  value={config.emailConfig?.smtpServer} 
+                  onChange={(e) => setConfig(prev => ({ ...prev, emailConfig: { ...prev.emailConfig!, smtpServer: e.target.value } }))}
+                  className="w-full px-4 py-2 bg-slate-50 border border-slate-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/20" 
+                />
+              </div>
+              <div className="space-y-1.5">
+                <label className="text-xs font-bold text-slate-500 uppercase tracking-wider">Port</label>
+                <input 
+                  type="number" 
+                  value={isNaN(config.emailConfig?.port || NaN) ? '' : config.emailConfig?.port} 
+                  onChange={(e) => {
+                    const val = e.target.value === '' ? NaN : parseInt(e.target.value);
+                    setConfig(prev => ({ ...prev, emailConfig: { ...prev.emailConfig!, port: val } }));
+                  }}
+                  className="w-full px-4 py-2 bg-slate-50 border border-slate-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/20" 
+                />
+              </div>
+            </div>
+            <div className="grid grid-cols-2 gap-4">
+              <div className="space-y-1.5">
+                <label className="text-xs font-bold text-slate-500 uppercase tracking-wider">Username</label>
+                <input 
+                  type="text" 
+                  value={config.emailConfig?.username} 
+                  onChange={(e) => setConfig(prev => ({ ...prev, emailConfig: { ...prev.emailConfig!, username: e.target.value } }))}
+                  className="w-full px-4 py-2 bg-slate-50 border border-slate-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/20" 
+                />
+              </div>
+              <div className="space-y-1.5">
+                <label className="text-xs font-bold text-slate-500 uppercase tracking-wider">Password</label>
+                <div className="relative">
+                  <input 
+                    type={showSmtpPassword ? "text" : "password"} 
+                    value={config.emailConfig?.password} 
+                    onChange={(e) => setConfig(prev => ({ ...prev, emailConfig: { ...prev.emailConfig!, password: e.target.value } }))}
+                    className="w-full px-4 py-2 bg-slate-50 border border-slate-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/20 pr-10" 
+                  />
+                  <button 
+                    onClick={() => setShowSmtpPassword(!showSmtpPassword)}
+                    className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
+                  >
+                    {showSmtpPassword ? <EyeOff size={16} /> : <Eye size={16} />}
+                  </button>
+                </div>
+              </div>
+            </div>
+            <div className="space-y-1.5">
+              <label className="text-xs font-bold text-slate-500 uppercase tracking-wider">Mã hóa (SSL/TLS)</label>
+              <select 
+                value={config.emailConfig?.encryption}
+                onChange={(e) => setConfig(prev => ({ ...prev, emailConfig: { ...prev.emailConfig!, encryption: e.target.value as any } }))}
+                className="w-full px-4 py-2 bg-slate-50 border border-slate-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/20"
+              >
+                <option value="None">None</option>
+                <option value="SSL">SSL</option>
+                <option value="TLS">TLS</option>
+              </select>
+            </div>
+          </div>
+        </div>
+
+        {/* SMS Gateway Configuration */}
+        <div className="bg-white p-6 rounded-xl border border-slate-200 shadow-sm space-y-6">
+          <div className="flex items-center justify-between">
+            <h3 className="text-lg font-bold text-slate-900 flex items-center gap-2">
+              <MessageSquare size={20} className="text-blue-600" />
+              Cấu hình SMS Gateway
+            </h3>
+            <button 
+              onClick={() => setTestModal({ show: true, type: 'sms', target: '' })}
+              className="px-3 py-1.5 bg-slate-100 text-slate-600 rounded-lg text-xs font-bold hover:bg-slate-200 transition-colors flex items-center gap-2"
+            >
+              <Send size={14} />
+              Gửi Test
+            </button>
+          </div>
+          <div className="space-y-4">
+            <div className="space-y-1.5">
+              <label className="text-xs font-bold text-slate-500 uppercase tracking-wider">API URL</label>
+              <input 
+                type="text" 
+                value={config.smsConfig?.apiUrl} 
+                onChange={(e) => setConfig(prev => ({ ...prev, smsConfig: { ...prev.smsConfig!, apiUrl: e.target.value } }))}
+                className="w-full px-4 py-2 bg-slate-50 border border-slate-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/20" 
+              />
+            </div>
+            <div className="space-y-1.5">
+              <label className="text-xs font-bold text-slate-500 uppercase tracking-wider">API Key / Token (Cấu hình qua .env)</label>
+              <div className="relative">
+                <input 
+                  type={showSmsApiKey ? "text" : "password"} 
+                  value={config.smsConfig?.apiKey} 
+                  readOnly
+                  className="w-full px-4 py-2 bg-slate-100 border border-slate-200 rounded-lg text-sm focus:outline-none cursor-not-allowed opacity-70 pr-10" 
+                  placeholder="••••••••••••••••"
+                />
+                <button 
+                  onClick={() => setShowSmsApiKey(!showSmsApiKey)}
+                  className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
+                >
+                  {showSmsApiKey ? <EyeOff size={16} /> : <Eye size={16} />}
+                </button>
+              </div>
+              <p className="text-[10px] text-slate-400 italic">Trường này được DevOps cấu hình bảo mật, không cho phép chỉnh sửa trực tiếp.</p>
+            </div>
+            <div className="space-y-1.5">
+              <label className="text-xs font-bold text-slate-500 uppercase tracking-wider">Brandname</label>
+              <input 
+                type="text" 
+                value={config.smsConfig?.brandname} 
+                onChange={(e) => setConfig(prev => ({ ...prev, smsConfig: { ...prev.smsConfig!, brandname: e.target.value } }))}
+                className="w-full px-4 py-2 bg-slate-50 border border-slate-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/20" 
+              />
+            </div>
+          </div>
+        </div>
+
+        {/* System Parameters */}
+        <div className="bg-white p-6 rounded-xl border border-slate-200 shadow-sm space-y-6 lg:col-span-2">
+          <h3 className="text-lg font-bold text-slate-900 flex items-center gap-2">
+            <ListTree size={20} className="text-blue-600" />
+            Cấu hình Tham số hệ thống
+          </h3>
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
+            {/* File Upload Limits */}
+            <div className="space-y-4">
+              <h4 className="text-sm font-bold text-slate-700 flex items-center gap-2">
+                <FileUp size={16} className="text-slate-400" />
+                Giới hạn tệp tin
+              </h4>
+              <div className="space-y-3">
+                <div className="space-y-1.5">
+                  <label className="text-[10px] font-bold text-slate-500 uppercase tracking-wider">Dung lượng tối đa (MB)</label>
+                  <input 
+                    type="number" 
+                    value={isNaN(config.parameters?.maxUploadSizeMB || NaN) ? '' : config.parameters?.maxUploadSizeMB} 
+                    onChange={(e) => {
+                      const val = e.target.value === '' ? NaN : parseInt(e.target.value);
+                      setConfig(prev => ({ ...prev, parameters: { ...prev.parameters!, maxUploadSizeMB: val } }));
+                      if (errors.maxUploadSizeMB) setErrors(prev => ({ ...prev, maxUploadSizeMB: '' }));
+                    }}
+                    className={`w-full px-4 py-2 bg-slate-50 border rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/20 ${errors.maxUploadSizeMB ? 'border-red-500' : 'border-slate-200'}`} 
+                  />
+                  {errors.maxUploadSizeMB && <p className="text-[10px] text-red-500 font-bold">{errors.maxUploadSizeMB}</p>}
+                </div>
+                <div className="space-y-1.5">
+                  <label className="text-[10px] font-bold text-slate-500 uppercase tracking-wider">Định dạng cho phép</label>
+                  <div className="flex flex-wrap gap-2 p-2 bg-slate-50 border border-slate-200 rounded-lg min-h-[80px]">
+                    {config.parameters?.allowedFileFormats.map(format => (
+                      <span key={format} className="px-2 py-1 bg-white border border-slate-200 rounded text-[10px] font-bold text-slate-600 flex items-center gap-1">
+                        {format}
+                        <button 
+                          onClick={() => setConfig(prev => ({ 
+                            ...prev, 
+                            parameters: { 
+                              ...prev.parameters!, 
+                              allowedFileFormats: prev.parameters!.allowedFileFormats.filter(f => f !== format) 
+                            } 
+                          }))}
+                          className="text-slate-400 hover:text-red-500"
+                        >
+                          <X size={10} />
+                        </button>
+                      </span>
+                    ))}
+                    <div className="flex items-center gap-1">
+                      <input 
+                        type="text"
+                        value={newFormat}
+                        onChange={(e) => setNewFormat(e.target.value)}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter' && newFormat) {
+                            const format = newFormat.startsWith('.') ? newFormat : `.${newFormat}`;
+                            if (!config.parameters?.allowedFileFormats.includes(format)) {
+                              setConfig(prev => ({
+                                ...prev,
+                                parameters: {
+                                  ...prev.parameters!,
+                                  allowedFileFormats: [...prev.parameters!.allowedFileFormats, format]
+                                }
+                              }));
+                            }
+                            setNewFormat('');
+                          }
+                        }}
+                        placeholder=".ext"
+                        className="w-16 px-2 py-1 bg-white border border-slate-200 rounded text-[10px] focus:outline-none focus:ring-1 focus:ring-blue-500"
+                      />
+                      <button 
+                        onClick={() => {
+                          if (newFormat) {
+                            const format = newFormat.startsWith('.') ? newFormat : `.${newFormat}`;
+                            if (!config.parameters?.allowedFileFormats.includes(format)) {
+                              setConfig(prev => ({
+                                ...prev,
+                                parameters: {
+                                  ...prev.parameters!,
+                                  allowedFileFormats: [...prev.parameters!.allowedFileFormats, format]
+                                }
+                              }));
+                            }
+                            setNewFormat('');
+                          }
+                        }}
+                        className="px-2 py-1 border border-dashed border-slate-300 rounded text-[10px] font-bold text-slate-400 hover:border-blue-500 hover:text-blue-500 transition-colors"
+                      >
+                        + Thêm
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            {/* Security Parameters */}
+            <div className="space-y-4">
+              <h4 className="text-sm font-bold text-slate-700 flex items-center gap-2">
+                <Shield size={16} className="text-slate-400" />
+                Bảo mật hệ thống
+              </h4>
+              <div className="space-y-3">
+                <div className="space-y-1.5">
+                  <label className="text-[10px] font-bold text-slate-500 uppercase tracking-wider">Hết hạn phiên (phút)</label>
+                  <input 
+                    type="number" 
+                    value={isNaN(config.parameters?.sessionTimeoutMinutes || NaN) ? '' : config.parameters?.sessionTimeoutMinutes} 
+                    onChange={(e) => {
+                      const val = e.target.value === '' ? NaN : parseInt(e.target.value);
+                      setConfig(prev => ({ ...prev, parameters: { ...prev.parameters!, sessionTimeoutMinutes: val } }));
+                      if (errors.sessionTimeoutMinutes) setErrors(prev => ({ ...prev, sessionTimeoutMinutes: '' }));
+                    }}
+                    className={`w-full px-4 py-2 bg-slate-50 border rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/20 ${errors.sessionTimeoutMinutes ? 'border-red-500' : 'border-slate-200'}`} 
+                  />
+                  {errors.sessionTimeoutMinutes && <p className="text-[10px] text-red-500 font-bold">{errors.sessionTimeoutMinutes}</p>}
+                </div>
+                <div className="space-y-1.5">
+                  <label className="text-[10px] font-bold text-slate-500 uppercase tracking-wider">Số lần sai mật khẩu tối đa</label>
+                  <input 
+                    type="number" 
+                    value={isNaN(config.parameters?.maxLoginFailures || NaN) ? '' : config.parameters?.maxLoginFailures} 
+                    onChange={(e) => {
+                      const val = e.target.value === '' ? NaN : parseInt(e.target.value);
+                      setConfig(prev => ({ ...prev, parameters: { ...prev.parameters!, maxLoginFailures: val } }));
+                      if (errors.maxLoginFailures) setErrors(prev => ({ ...prev, maxLoginFailures: '' }));
+                    }}
+                    className={`w-full px-4 py-2 bg-slate-50 border rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/20 ${errors.maxLoginFailures ? 'border-red-500' : 'border-slate-200'}`} 
+                  />
+                  {errors.maxLoginFailures && <p className="text-[10px] text-red-500 font-bold">{errors.maxLoginFailures}</p>}
+                </div>
+              </div>
+            </div>
+
+            {/* Password Policy */}
+            <div className="space-y-4">
+              <h4 className="text-sm font-bold text-slate-700 flex items-center gap-2">
+                <Lock size={16} className="text-slate-400" />
+                Chính sách mật khẩu
+              </h4>
+              <div className="space-y-3">
+                <div className="space-y-1.5">
+                  <label className="text-[10px] font-bold text-slate-500 uppercase tracking-wider">Độ dài tối thiểu</label>
+                  <input 
+                    type="number" 
+                    value={isNaN(config.parameters?.passwordPolicy.minLength || NaN) ? '' : config.parameters?.passwordPolicy.minLength} 
+                    onChange={(e) => {
+                      const val = e.target.value === '' ? NaN : parseInt(e.target.value);
+                      setConfig(prev => ({ 
+                        ...prev, 
+                        parameters: { 
+                          ...prev.parameters!, 
+                          passwordPolicy: { ...prev.parameters!.passwordPolicy, minLength: val } 
+                        } 
+                      }));
+                      if (errors.passwordPolicy_minLength) setErrors(prev => ({ ...prev, passwordPolicy_minLength: '' }));
+                    }}
+                    className={`w-full px-4 py-2 bg-slate-50 border rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/20 ${errors.passwordPolicy_minLength ? 'border-red-500' : 'border-slate-200'}`} 
+                  />
+                  {errors.passwordPolicy_minLength && <p className="text-[10px] text-red-500 font-bold">{errors.passwordPolicy_minLength}</p>}
+                </div>
+                <div className="space-y-2">
+                  <label className="flex items-center gap-2 cursor-pointer group">
+                    <input 
+                      type="checkbox" 
+                      checked={config.parameters?.passwordPolicy.requireUppercase}
+                      onChange={(e) => setConfig(prev => ({ 
+                        ...prev, 
+                        parameters: { 
+                          ...prev.parameters!, 
+                          passwordPolicy: { ...prev.parameters!.passwordPolicy, requireUppercase: e.target.checked } 
+                        } 
+                      }))}
+                      className="w-4 h-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500"
+                    />
+                    <span className="text-xs text-slate-600 group-hover:text-slate-900 transition-colors">Bắt buộc chữ hoa</span>
+                  </label>
+                  <label className="flex items-center gap-2 cursor-pointer group">
+                    <input 
+                      type="checkbox" 
+                      checked={config.parameters?.passwordPolicy.requireNumber}
+                      onChange={(e) => setConfig(prev => ({ 
+                        ...prev, 
+                        parameters: { 
+                          ...prev.parameters!, 
+                          passwordPolicy: { ...prev.parameters!.passwordPolicy, requireNumber: e.target.checked } 
+                        } 
+                      }))}
+                      className="w-4 h-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500"
+                    />
+                    <span className="text-xs text-slate-600 group-hover:text-slate-900 transition-colors">Bắt buộc chữ số</span>
+                  </label>
+                  <label className="flex items-center gap-2 cursor-pointer group">
+                    <input 
+                      type="checkbox" 
+                      checked={config.parameters?.passwordPolicy.requireSpecialChar}
+                      onChange={(e) => setConfig(prev => ({ 
+                        ...prev, 
+                        parameters: { 
+                          ...prev.parameters!, 
+                          passwordPolicy: { ...prev.parameters!.passwordPolicy, requireSpecialChar: e.target.checked } 
+                        } 
+                      }))}
+                      className="w-4 h-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500"
+                    />
+                    <span className="text-xs text-slate-600 group-hover:text-slate-900 transition-colors">Bắt buộc ký tự đặc biệt</span>
+                  </label>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
       </div>
 
-      <div className="flex justify-end">
+      {/* Test Connection Modal */}
+      <AnimatePresence>
+        {testModal.show && (
+          <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-sm">
+            <motion.div 
+              initial={{ opacity: 0, scale: 0.95 }}
+              animate={{ opacity: 1, scale: 1 }}
+              exit={{ opacity: 0, scale: 0.95 }}
+              className="bg-white rounded-2xl shadow-2xl w-full max-w-md overflow-hidden"
+            >
+              <div className="p-6 border-b border-slate-100 flex items-center justify-between bg-slate-50/50">
+                <h3 className="font-bold text-slate-900 flex items-center gap-2">
+                  <Send size={18} className="text-blue-600" />
+                  Gửi thử nghiệm {testModal.type === 'email' ? 'Email' : 'SMS'}
+                </h3>
+                <button 
+                  onClick={() => setTestModal({ ...testModal, show: false })}
+                  className="p-1 hover:bg-slate-200 rounded-full transition-colors"
+                >
+                  <X size={20} className="text-slate-400" />
+                </button>
+              </div>
+              <div className="p-6 space-y-4">
+                <p className="text-sm text-slate-500">
+                  Hệ thống sẽ gửi một tin nhắn thử nghiệm đến {testModal.type === 'email' ? 'địa chỉ email' : 'số điện thoại'} dưới đây để kiểm tra kết nối máy chủ.
+                </p>
+                <div className="space-y-1.5">
+                  <label className="text-xs font-bold text-slate-500 uppercase tracking-wider">
+                    {testModal.type === 'email' ? 'Email người nhận' : 'Số điện thoại nhận'}
+                  </label>
+                  <input 
+                    type={testModal.type === 'email' ? 'email' : 'text'}
+                    placeholder={testModal.type === 'email' ? 'example@gmail.com' : '0987654321'}
+                    value={testModal.target}
+                    onChange={(e) => setTestModal({ ...testModal, target: e.target.value })}
+                    className="w-full px-4 py-2 bg-slate-50 border border-slate-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/20"
+                  />
+                  <p className="text-[10px] text-slate-400 italic">Mẹo: Nhập "error" để giả lập lỗi kết nối.</p>
+                </div>
+              </div>
+              <div className="p-6 bg-slate-50 border-t border-slate-100 flex justify-end gap-3">
+                <button 
+                  onClick={() => setTestModal({ ...testModal, show: false })}
+                  className="px-4 py-2 text-sm font-bold text-slate-600 hover:bg-slate-200 rounded-lg transition-colors"
+                >
+                  Hủy
+                </button>
+                <button 
+                  disabled={isTesting}
+                  onClick={handleTestConnection}
+                  className="px-6 py-2 bg-blue-600 text-white rounded-lg text-sm font-bold hover:bg-blue-700 transition-all shadow-lg shadow-blue-600/20 flex items-center gap-2 disabled:opacity-50"
+                >
+                  {isTesting ? (
+                    <>
+                      <div className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
+                      Đang kết nối...
+                    </>
+                  ) : (
+                    <>
+                      <Send size={16} />
+                      Gửi ngay
+                    </>
+                  )}
+                </button>
+              </div>
+            </motion.div>
+          </div>
+        )}
+      </AnimatePresence>
+
+      <div className="fixed bottom-8 right-8 z-50">
         <button 
           onClick={handleSave}
-          className="flex items-center gap-2 px-6 py-2.5 bg-blue-600 text-white rounded-xl font-bold hover:bg-blue-700 transition-all shadow-lg shadow-blue-600/20"
+          disabled={isSaving}
+          className="flex items-center gap-2 px-8 py-3 bg-blue-600 text-white rounded-xl font-bold hover:bg-blue-700 transition-all shadow-2xl shadow-blue-600/40 disabled:opacity-50 disabled:cursor-not-allowed"
         >
-          <Save size={18} />
-          Lưu cấu hình chung
+          {isSaving ? (
+            <div className="w-5 h-5 border-2 border-white/30 border-t-white rounded-full animate-spin" />
+          ) : (
+            <Save size={20} />
+          )}
+          {isSaving ? 'Đang lưu...' : 'Lưu tất cả cấu hình'}
         </button>
       </div>
     </div>
@@ -471,7 +1033,7 @@ const GeneralConfig = ({ onSave }: { onSave: () => void }) => {
 };
 
 const AccountManagement = ({ onLog, logs, zones }: { onLog: (action: string, module: string) => void, logs: AuditLog[], zones: IndustrialZone[] }) => {
-  const { user: loggedInUser, logout } = useAuth();
+  const { user: loggedInUser, logout, allUsers: users, setAllUsers: setUsers, roles } = useAuth();
   const [showModal, setShowModal] = useState(false);
   const [modalTab, setModalTab] = useState<'info' | 'audit'>('info');
   const [showConfirmModal, setShowConfirmModal] = useState<{ show: boolean; user: User | null; action: 'lock' | 'unlock' | 'reset_mfa' }>({
@@ -504,8 +1066,6 @@ const AccountManagement = ({ onLog, logs, zones }: { onLog: (action: string, mod
   // Pagination State
   const [currentPage, setCurrentPage] = useState(1);
   const [rowsPerPage, setRowsPerPage] = useState(20);
-
-  const [users, setUsers] = useState<User[]>(MOCK_USERS);
 
   const validate = () => {
     const newErrors: Record<string, string> = {};
@@ -691,7 +1251,7 @@ const AccountManagement = ({ onLog, logs, zones }: { onLog: (action: string, mod
     }
   };
 
-  const roles = Array.from(new Set(users.map(u => u.role)));
+  const availableRoles = roles.map(r => r.name);
 
   return (
     <div className="space-y-6">
@@ -721,8 +1281,8 @@ const AccountManagement = ({ onLog, logs, zones }: { onLog: (action: string, mod
               }}
             >
               <option value="all">Tất cả vai trò</option>
-              {roles.map(role => (
-                <option key={role} value={role}>{role}</option>
+              {availableRoles.map(roleName => (
+                <option key={roleName} value={roleName}>{roleName}</option>
               ))}
             </select>
           </div>
@@ -1245,25 +1805,24 @@ const AccountManagement = ({ onLog, logs, zones }: { onLog: (action: string, mod
 
                       <div className="space-y-1.5">
                         <label className="text-xs font-bold text-slate-500">Vai trò hệ thống *</label>
-                        <select 
-                          value={formData.role || ''}
-                          onChange={(e) => {
-                            const newRole = e.target.value;
-                            setFormData({ 
-                              ...formData, 
-                              role: newRole,
-                              // Auto-lock scope for Enterprise role
-                              dataScope: newRole === 'Đại diện Doanh nghiệp' ? 'Chỉ dữ liệu doanh nghiệp' : formData.dataScope
-                            });
-                          }}
-                          className="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm font-bold text-blue-600 focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none transition-all"
-                        >
-                          <option value="Cán bộ quản lý">Cán bộ quản lý</option>
-                          <option value="Lãnh đạo">Lãnh đạo</option>
-                          <option value="Quản trị viên">Quản trị viên</option>
-                          <option value="Ban Quản lý KCN/CCN">Ban Quản lý KCN/CCN</option>
-                          <option value="Đại diện Doanh nghiệp">Đại diện Doanh nghiệp</option>
-                        </select>
+                          <select 
+                            value={formData.role || ''}
+                            onChange={(e) => {
+                              const newRole = e.target.value;
+                              setFormData({ 
+                                ...formData, 
+                                role: newRole,
+                                // Auto-lock scope for Enterprise role
+                                dataScope: newRole === 'Đại diện Doanh nghiệp' ? 'Chỉ dữ liệu doanh nghiệp' : formData.dataScope
+                              });
+                            }}
+                            className="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm font-bold text-blue-600 focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none transition-all"
+                          >
+                            <option value="">Chọn vai trò</option>
+                            {roles.map(role => (
+                              <option key={role.id} value={role.name}>{role.name}</option>
+                            ))}
+                          </select>
                         {errors.role && <p className="text-[10px] text-red-500 font-bold">{errors.role}</p>}
                       </div>
 
@@ -1429,80 +1988,9 @@ const AccountManagement = ({ onLog, logs, zones }: { onLog: (action: string, mod
   );
 };
 
-const PERMISSION_GROUPS = [
-  {
-    id: 'enterprises',
-    name: 'QUẢN LÝ DOANH NGHIỆP',
-    permissions: [
-      { key: 'view', label: 'Xem danh sách' },
-      { key: 'create', label: 'Thêm mới' },
-      { key: 'edit', label: 'Sửa thông tin' },
-      { key: 'delete', label: 'Xóa' },
-    ]
-  },
-  {
-    id: 'legal',
-    name: 'HỒ SƠ PHÁP LÝ',
-    permissions: [
-      { key: 'view', label: 'Xem hồ sơ' },
-      { key: 'create', label: 'Tải lên' },
-      { key: 'edit', label: 'Duyệt hồ sơ' },
-      { key: 'delete', label: 'OCR' },
-    ]
-  },
-  {
-    id: 'infrastructure',
-    name: 'HẠ TẦNG KỸ THUẬT',
-    permissions: [
-      { key: 'view', label: 'Xem bản đồ' },
-      { key: 'create', label: 'Cập nhật trạng thái' },
-      { key: 'edit', label: 'Báo cáo sự cố' },
-    ]
-  },
-  {
-    id: 'system_admin',
-    name: 'HỆ THỐNG',
-    permissions: [
-      { key: 'view', label: 'Cấu hình' },
-      { key: 'create', label: 'Quản lý người dùng' },
-      { key: 'edit', label: 'Xem Audit Log' },
-    ]
-  },
-  {
-    id: 'dashboard',
-    name: 'TỔNG QUAN',
-    permissions: [
-      { key: 'view', label: 'Xem dashboard' },
-      { key: 'export', label: 'Xuất báo cáo' },
-    ]
-  },
-  {
-    id: 'industrial_zones',
-    name: 'QUẢN LÝ KCN',
-    permissions: [
-      { key: 'view', label: 'Xem danh sách' },
-      { key: 'create', label: 'Thêm mới' },
-      { key: 'edit', label: 'Sửa thông tin' },
-      { key: 'delete', label: 'Xóa' },
-    ]
-  }
-];
 
 const RBACManagement = ({ onUpdate }: { onUpdate: (role: string) => void }) => {
-  const [roles, setRoles] = useState<Role[]>(() => {
-    // Ensure all roles have all modules defined in PERMISSION_GROUPS
-    return MOCK_ROLES.map(role => ({
-      ...role,
-      permissions: PERMISSION_GROUPS.map(group => {
-        const existing = role.permissions.find(p => p.module === group.id);
-        return existing || {
-          module: group.id,
-          moduleName: group.name,
-          actions: { view: false, create: false, edit: false, delete: false, export: false }
-        };
-      })
-    }));
-  });
+  const { allUsers: users, roles, setRoles } = useAuth();
   const [originalRoles, setOriginalRoles] = useState<Role[]>([]);
   const [selectedRoleId, setSelectedRoleId] = useState<string>(MOCK_ROLES[0].id);
 
@@ -1543,7 +2031,7 @@ const RBACManagement = ({ onUpdate }: { onUpdate: (role: string) => void }) => {
 
   const openEditModal = (role: Role) => {
     if (role.type === 'system') {
-      alert('Đây là vai trò mặc định của hệ thống, bạn không thể thay đổi mã hoặc xóa.');
+      toast.error('Đây là vai trò mặc định của hệ thống, bạn không thể thay đổi mã hoặc xóa.');
       return;
     }
     setEditingRole(role);
@@ -1554,11 +2042,11 @@ const RBACManagement = ({ onUpdate }: { onUpdate: (role: string) => void }) => {
 
   const openDeleteModal = (role: Role) => {
     if (role.type === 'system') {
-      alert('Đây là vai trò mặc định của hệ thống, bạn không thể thay đổi mã hoặc xóa.');
+      toast.error('Đây là vai trò mặc định của hệ thống, bạn không thể thay đổi mã hoặc xóa.');
       return;
     }
     if (role.userCount > 0) {
-      alert('Không thể xóa vai trò này vì đang có người dùng được gán. Vui lòng chuyển quyền cho các người dùng này trước khi thực hiện xóa.');
+      toast.error('Không thể xóa vai trò này vì đang có người dùng được gán. Vui lòng chuyển quyền cho các người dùng này trước khi thực hiện xóa.');
       return;
     }
     setRoleToDelete(role);
@@ -1952,6 +2440,7 @@ const RBACManagement = ({ onUpdate }: { onUpdate: (role: string) => void }) => {
 };
 
 const OrganizationalStructure = ({ onUpdate, zones, setZones }: { onUpdate: (msg: string) => void, zones: IndustrialZone[], setZones: React.Dispatch<React.SetStateAction<IndustrialZone[]>> }) => {
+  const { allUsers: users } = useAuth();
   const [selectedZone, setSelectedZone] = useState<IndustrialZone | null>(null);
   const [showZoneModal, setShowZoneModal] = useState(false);
   const [editingZone, setEditingZone] = useState<IndustrialZone | null>(null);
@@ -1963,6 +2452,7 @@ const OrganizationalStructure = ({ onUpdate, zones, setZones }: { onUpdate: (msg
   const [showPersonnelModal, setShowPersonnelModal] = useState(false);
   const [targetDept, setTargetDept] = useState<Department | null>(null);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
+  const [deleteConfirm, setDeleteConfirm] = useState<{ type: 'zone' | 'unit' | 'dept', id: string, unitId?: string } | null>(null);
 
   const provinces = MOCK_MASTER_DATA.find(c => c.code === 'TINH_THANH')?.items || [];
 
@@ -1989,14 +2479,19 @@ const OrganizationalStructure = ({ onUpdate, zones, setZones }: { onUpdate: (msg
   const handleDeleteZone = (id: string) => {
     const zone = zones.find(z => z.id === id);
     if (zone && zone.units.length > 0) {
-      alert('Không thể xóa KCN đang có đơn vị quản lý. Vui lòng xóa các đơn vị trực thuộc trước.');
+      toast.error('Không thể xóa KCN đang có đơn vị quản lý. Vui lòng xóa các đơn vị trực thuộc trước.');
       return;
     }
-    if (window.confirm('Bạn có chắc chắn muốn xóa KCN này?')) {
-      setZones(zones.filter(z => z.id !== id));
-      if (selectedZone?.id === id) setSelectedZone(null);
-      onUpdate(`Xóa KCN: ${zone?.ten_kcn}`);
-    }
+    setDeleteConfirm({ type: 'zone', id });
+  };
+
+  const confirmDeleteZone = (id: string) => {
+    const zone = zones.find(z => z.id === id);
+    setZones(zones.filter(z => z.id !== id));
+    if (selectedZone?.id === id) setSelectedZone(null);
+    onUpdate(`Xóa KCN: ${zone?.ten_kcn}`);
+    setDeleteConfirm(null);
+    toast.success('Đã xoá thẻ thành công');
   };
 
   const handleSaveUnit = (unitData: Partial<ManagementUnit>) => {
@@ -2017,6 +2512,28 @@ const OrganizationalStructure = ({ onUpdate, zones, setZones }: { onUpdate: (msg
     setSelectedZone(updatedZone);
     setShowUnitModal(false);
     onUpdate(`${editingUnit ? 'Cập nhật' : 'Thêm'} đơn vị quản lý: ${unitData.name}`);
+  };
+
+  const handleDeleteUnit = (id: string) => {
+    if (!selectedZone) return;
+    const unit = selectedZone.units.find(u => u.id === id);
+    if (unit && unit.departments.length > 0) {
+      toast.error('Không thể xóa đơn vị đang có phòng ban. Vui lòng xóa các phòng ban trực thuộc trước.');
+      return;
+    }
+    setDeleteConfirm({ type: 'unit', id });
+  };
+
+  const confirmDeleteUnit = (id: string) => {
+    if (!selectedZone) return;
+    const unit = selectedZone.units.find(u => u.id === id);
+    const updatedUnits = selectedZone.units.filter(u => u.id !== id);
+    const updatedZone = { ...selectedZone, units: updatedUnits };
+    setZones(zones.map(z => z.id === selectedZone.id ? updatedZone : z));
+    setSelectedZone(updatedZone);
+    onUpdate(`Xóa đơn vị quản lý: ${unit?.name}`);
+    setDeleteConfirm(null);
+    toast.success('Đã xoá thẻ thành công');
   };
 
   const handleSaveDept = (deptData: Partial<Department>) => {
@@ -2050,21 +2567,29 @@ const OrganizationalStructure = ({ onUpdate, zones, setZones }: { onUpdate: (msg
     const unit = selectedZone.units.find(u => u.id === unitId);
     const dept = unit?.departments.find(d => d.id === deptId);
     if (dept && dept.personnelIds.length > 0) {
-      alert('Không thể xóa phòng ban đang có nhân sự. Vui lòng chuyển nhân sự sang phòng ban khác trước.');
+      toast.error('Không thể xóa phòng ban đang có nhân sự. Vui lòng chuyển nhân sự sang phòng ban khác trước.');
       return;
     }
-    if (window.confirm('Bạn có chắc chắn muốn xóa phòng ban này?')) {
-      const updatedUnits = selectedZone.units.map(u => {
-        if (u.id === unitId) {
-          return { ...u, departments: u.departments.filter(d => d.id !== deptId) };
-        }
-        return u;
-      });
-      const updatedZone = { ...selectedZone, units: updatedUnits };
-      setZones(zones.map(z => z.id === selectedZone.id ? updatedZone : z));
-      setSelectedZone(updatedZone);
-      onUpdate(`Xóa phòng ban: ${dept?.name}`);
-    }
+    setDeleteConfirm({ type: 'dept', id: deptId, unitId });
+  };
+
+  const confirmDeleteDept = (unitId: string, deptId: string) => {
+    if (!selectedZone) return;
+    const unit = selectedZone.units.find(u => u.id === unitId);
+    const dept = unit?.departments.find(d => d.id === deptId);
+    
+    const updatedUnits = selectedZone.units.map(u => {
+      if (u.id === unitId) {
+        return { ...u, departments: u.departments.filter(d => d.id !== deptId) };
+      }
+      return u;
+    });
+    const updatedZone = { ...selectedZone, units: updatedUnits };
+    setZones(zones.map(z => z.id === selectedZone.id ? updatedZone : z));
+    setSelectedZone(updatedZone);
+    onUpdate(`Xóa phòng ban: ${dept?.name}`);
+    setDeleteConfirm(null);
+    toast.success('Đã xoá thẻ thành công');
   };
 
   return (
@@ -2097,7 +2622,7 @@ const OrganizationalStructure = ({ onUpdate, zones, setZones }: { onUpdate: (msg
               <div 
                 key={zone.id}
                 onClick={() => setSelectedZone(zone)}
-                className={`p-3 rounded-lg cursor-pointer transition-all border ${
+                className={`p-3 rounded-lg cursor-pointer transition-all border group ${
                   selectedZone?.id === zone.id 
                     ? 'bg-blue-50 border-blue-200 shadow-sm' 
                     : 'hover:bg-slate-50 border-transparent'
@@ -2109,18 +2634,22 @@ const OrganizationalStructure = ({ onUpdate, zones, setZones }: { onUpdate: (msg
                     <span className="text-[10px] text-slate-500 font-mono">{zone.ma_kcn}</span>
                   </div>
                   <div className="flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
-                    <button 
-                      onClick={(e) => { e.stopPropagation(); setEditingZone(zone); setShowZoneModal(true); }}
-                      className="p-1 text-slate-400 hover:text-blue-600"
-                    >
-                      <Edit2 size={14} />
-                    </button>
-                    <button 
-                      onClick={(e) => { e.stopPropagation(); handleDeleteZone(zone.id); }}
-                      className="p-1 text-slate-400 hover:text-red-600"
-                    >
-                      <Trash2 size={14} />
-                    </button>
+                    {!zone.is_example && (
+                      <>
+                        <button 
+                          onClick={(e) => { e.stopPropagation(); setEditingZone(zone); setShowZoneModal(true); }}
+                          className="p-1 text-slate-400 hover:text-blue-600"
+                        >
+                          <Edit2 size={14} />
+                        </button>
+                        <button 
+                          onClick={(e) => { e.stopPropagation(); handleDeleteZone(zone.id); }}
+                          className="p-1 text-slate-400 hover:text-red-600"
+                        >
+                          <Trash2 size={14} />
+                        </button>
+                      </>
+                    )}
                   </div>
                 </div>
                 <div className="mt-2 flex items-center gap-2">
@@ -2179,6 +2708,12 @@ const OrganizationalStructure = ({ onUpdate, zones, setZones }: { onUpdate: (msg
                               <Edit2 size={14} />
                             </button>
                             <button 
+                              onClick={() => handleDeleteUnit(unit.id)}
+                              className="p-1.5 hover:bg-white/10 rounded-lg transition-colors text-red-400 hover:text-red-300"
+                            >
+                              <Trash2 size={14} />
+                            </button>
+                            <button 
                               onClick={() => { setParentUnitId(unit.id); setEditingDept(null); setShowDeptModal(true); }}
                               className="flex items-center gap-1.5 px-2 py-1 bg-blue-600 text-white rounded-lg text-[10px] font-bold hover:bg-blue-700 transition-colors"
                             >
@@ -2219,7 +2754,7 @@ const OrganizationalStructure = ({ onUpdate, zones, setZones }: { onUpdate: (msg
                               <div className="flex items-center justify-between">
                                 <div className="flex -space-x-2">
                                   {dept.personnelIds.slice(0, 3).map((pid, i) => {
-                                    const personnel = MOCK_USERS.find(u => u.id === pid);
+                                    const personnel = users.find(u => u.id === pid);
                                     return (
                                       <div 
                                         key={pid} 
@@ -2281,6 +2816,57 @@ const OrganizationalStructure = ({ onUpdate, zones, setZones }: { onUpdate: (msg
           )}
         </div>
       </div>
+
+      {/* Delete Confirmation Modal */}
+      <AnimatePresence>
+        {deleteConfirm && (
+          <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm">
+            <motion.div 
+              initial={{ opacity: 0, scale: 0.95 }}
+              animate={{ opacity: 1, scale: 1 }}
+              exit={{ opacity: 0, scale: 0.95 }}
+              className="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-md overflow-hidden"
+            >
+              <div className="p-6">
+                <div className="flex items-center gap-4 mb-6">
+                  <div className="w-12 h-12 rounded-full bg-red-100 flex items-center justify-center text-red-600">
+                    <Trash2 size={24} />
+                  </div>
+                  <div>
+                    <h3 className="text-xl font-black text-slate-900 tracking-tight">Xác nhận xóa</h3>
+                    <p className="text-sm text-slate-500">Hành động này không thể hoàn tác.</p>
+                  </div>
+                </div>
+                <p className="text-slate-600 mb-8 font-medium">
+                  Bạn có chắc muốn xoá dữ liệu này không?
+                </p>
+                <div className="flex items-center gap-3">
+                  <button 
+                    onClick={() => setDeleteConfirm(null)}
+                    className="flex-1 px-4 py-3 bg-slate-100 text-slate-700 rounded-xl font-bold text-sm hover:bg-slate-200 transition-all"
+                  >
+                    Huỷ
+                  </button>
+                  <button 
+                    onClick={() => {
+                      if (deleteConfirm.type === 'zone') {
+                        confirmDeleteZone(deleteConfirm.id);
+                      } else if (deleteConfirm.type === 'unit') {
+                        confirmDeleteUnit(deleteConfirm.id);
+                      } else if (deleteConfirm.unitId) {
+                        confirmDeleteDept(deleteConfirm.unitId, deleteConfirm.id);
+                      }
+                    }}
+                    className="flex-1 px-4 py-3 bg-red-600 text-white rounded-xl font-bold text-sm hover:bg-red-700 transition-all shadow-lg shadow-red-600/20"
+                  >
+                    Xác nhận
+                  </button>
+                </div>
+              </div>
+            </motion.div>
+          </div>
+        )}
+      </AnimatePresence>
 
       {/* Modals */}
       {showZoneModal && (
@@ -2350,6 +2936,17 @@ const ZoneModal = ({ isOpen, onClose, onSave, editingZone, provinces }: any) => 
     }
     if (!formData.tinh_thanh) newErrors.tinh_thanh = 'Vui lòng chọn Tỉnh/Thành phố';
     
+    if (formData.tong_dien_tich_ha !== undefined && formData.tong_dien_tich_ha <= 0) {
+      newErrors.tong_dien_tich_ha = 'Tổng diện tích phải lớn hơn 0';
+    }
+
+    if (editingZone && editingZone.land_plots && formData.tong_dien_tich_ha !== undefined) {
+      const totalPlotsArea = editingZone.land_plots.reduce((sum: number, plot: any) => sum + (plot.area_ha || 0), 0);
+      if (formData.tong_dien_tich_ha < totalPlotsArea) {
+        newErrors.tong_dien_tich_ha = `Tổng diện tích KCN không được nhỏ hơn tổng diện tích các Lô đất hiện có (${totalPlotsArea} ha). Vui lòng kiểm tra lại số liệu.`;
+      }
+    }
+    
     setErrors(newErrors);
     return Object.keys(newErrors).length === 0;
   };
@@ -2403,6 +3000,17 @@ const ZoneModal = ({ isOpen, onClose, onSave, editingZone, provinces }: any) => 
               ))}
             </select>
             {errors.tinh_thanh && <p className="text-[10px] text-red-500 font-bold">{errors.tinh_thanh}</p>}
+          </div>
+          <div className="space-y-1.5">
+            <label className="text-xs font-bold text-slate-500 uppercase tracking-wider">Tổng diện tích (ha) (*)</label>
+            <input 
+              type="number" 
+              value={formData.tong_dien_tich_ha || ''}
+              onChange={(e) => setFormData({ ...formData, tong_dien_tich_ha: parseFloat(e.target.value) || 0 })}
+              placeholder="Ví dụ: 1500"
+              className={`w-full px-4 py-2 bg-slate-50 border rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/20 ${errors.tong_dien_tich_ha ? 'border-red-500' : 'border-slate-200'}`} 
+            />
+            {errors.tong_dien_tich_ha && <p className="text-[10px] text-red-500 font-bold">{errors.tong_dien_tich_ha}</p>}
           </div>
           <div className="space-y-1.5">
             <label className="text-xs font-bold text-slate-500 uppercase tracking-wider">Trạng thái</label>
@@ -2561,10 +3169,11 @@ const DeptModal = ({ isOpen, onClose, onSave, editingDept }: any) => {
 };
 
 const PersonnelModal = ({ isOpen, onClose, dept, onUpdate }: any) => {
+  const { allUsers: users } = useAuth();
   const [selectedIds, setSelectedIds] = useState<string[]>(dept.personnelIds);
   const [searchQuery, setSearchQuery] = useState('');
 
-  const availablePersonnel = MOCK_USERS.filter(u => 
+  const availablePersonnel = users.filter(u => 
     u.role !== 'Super Admin' && 
     (u.fullName.toLowerCase().includes(searchQuery.toLowerCase()) || u.email.toLowerCase().includes(searchQuery.toLowerCase()))
   );
@@ -2956,7 +3565,7 @@ const SharedCategories = ({ onUpdate }: { onUpdate: (cat: string) => void }) => 
 
   const handleDeleteCategory = (cat: MasterDataCategory) => {
     if (cat.recordCount > 0) {
-      alert(`Không thể xóa danh mục "${cat.name}" vì đang chứa ${cat.recordCount} giá trị chi tiết. Vui lòng xóa hết các giá trị bên trong trước.`);
+      toast.error(`Không thể xóa danh mục "${cat.name}" vì đang chứa ${cat.recordCount} giá trị chi tiết. Vui lòng xóa hết các giá trị bên trong trước.`);
       return;
     }
     setShowDeleteConfirm({ show: true, cat });
@@ -3394,7 +4003,7 @@ const MasterDataDetail = ({
     const isInUse = Math.random() > 0.7; // 30% chance it's in use for demo
 
     if (isInUse) {
-      alert(`Không thể xóa giá trị "${item.name}" vì dữ liệu này đang được sử dụng trong các module khác. Vui lòng chuyển trạng thái sang "Ngừng hoạt động" nếu không muốn sử dụng nữa.`);
+      toast.error(`Không thể xóa giá trị "${item.name}" vì dữ liệu này đang được sử dụng trong các module khác. Vui lòng chuyển trạng thái sang "Ngừng hoạt động" nếu không muốn sử dụng nữa.`);
       return;
     }
 
@@ -3819,6 +4428,582 @@ const AuditLogTable = ({ logs, showFilters = true }: { logs: AuditLog[], showFil
   );
 };
 
+const NotificationSLASettings = ({ onLog }: { onLog: (action: string, category: string) => void }) => {
+  const [activeSubTab, setActiveSubTab] = useState<'sla' | 'templates'>('sla');
+  const [slaRules, setSlaRules] = useState<SLARule[]>(MOCK_SLA_RULES);
+  const [templates, setTemplates] = useState<NotificationTemplate[]>(MOCK_NOTIFICATION_TEMPLATES);
+  const [isModalOpen, setIsModalOpen] = useState(false);
+  const [editingSla, setEditingSla] = useState<Partial<SLARule> | null>(null);
+  const [editingTemplate, setEditingTemplate] = useState<Partial<NotificationTemplate> | null>(null);
+  const [deleteConfirm, setDeleteConfirm] = useState<{ id: string, type: 'sla' | 'template', name: string } | null>(null);
+  const [errors, setErrors] = useState<Record<string, string>>({});
+
+  const handleConfirmDelete = () => {
+    if (!deleteConfirm) return;
+
+    if (deleteConfirm.type === 'sla') {
+      setSlaRules(prev => prev.map(r => r.id === deleteConfirm.id ? { ...r, status: 'inactive' } : r));
+      onLog(`Vô hiệu hóa quy tắc SLA: ${deleteConfirm.name}`, 'SLA');
+      toast.success('Đã vô hiệu hóa quy tắc SLA thành công');
+    } else {
+      setTemplates(prev => prev.filter(t => t.id !== deleteConfirm.id));
+      onLog(`Xóa mẫu thông báo: ${deleteConfirm.name}`, 'Thông báo');
+      toast.success('Đã xóa mẫu thông báo thành công');
+    }
+    setDeleteConfirm(null);
+  };
+
+  const handleSaveSla = () => {
+    const newErrors: Record<string, string> = {};
+    if (!editingSla?.ticketType) newErrors.ticketType = 'Loại Ticket không được để trống';
+    if (!editingSla?.commitmentTime || editingSla.commitmentTime <= 0) newErrors.commitmentTime = 'Thời gian cam kết phải lớn hơn 0';
+    if (editingSla?.reminderTime !== undefined && editingSla.reminderTime < 0) newErrors.reminderTime = 'Thời gian nhắc nhở không được âm';
+    if (editingSla?.commitmentTime && editingSla?.reminderTime && editingSla.reminderTime > editingSla.commitmentTime) {
+      newErrors.reminderTime = 'Thời điểm nhắc trước hạn không được lớn hơn tổng thời gian cam kết xử lý.';
+    }
+    if (editingSla?.escalationAction && editingSla.escalationAction.length > 200) {
+      newErrors.escalationAction = 'Hành động leo thang không được vượt quá 200 ký tự';
+    }
+
+    if (Object.keys(newErrors).length > 0) {
+      setErrors(newErrors);
+      return;
+    }
+
+    const newRule: SLARule = {
+      id: editingSla?.id || `SLA-${Math.floor(Math.random() * 1000)}`,
+      ticketType: editingSla?.ticketType || '',
+      commitmentTime: editingSla?.commitmentTime || 0,
+      reminderTime: editingSla?.reminderTime || 0,
+      escalationAction: editingSla?.escalationAction || '',
+      status: editingSla?.status || 'active',
+      createdAt: editingSla?.createdAt || new Date().toISOString(),
+      updatedAt: new Date().toISOString()
+    };
+
+    if (editingSla?.id) {
+      setSlaRules(slaRules.map(r => r.id === editingSla.id ? newRule : r));
+      onLog(`Cập nhật quy tắc SLA: ${newRule.ticketType}`, 'SLA');
+    } else {
+      setSlaRules([...slaRules, newRule]);
+      onLog(`Thêm mới quy tắc SLA: ${newRule.ticketType}`, 'SLA');
+    }
+
+    setIsModalOpen(false);
+    setEditingSla(null);
+    setErrors({});
+    toast.success('Lưu quy tắc SLA thành công');
+  };
+
+  const handleSaveTemplate = () => {
+    const newErrors: Record<string, string> = {};
+    if (!editingTemplate?.name) newErrors.name = 'Tên mẫu không được để trống';
+    if (!editingTemplate?.content) newErrors.content = 'Nội dung không được để trống';
+    
+    // SLA message limit: 200 chars
+    const isSlaTemplate = editingTemplate?.eventGroup?.toLowerCase().includes('sla') || 
+                         editingTemplate?.name?.toLowerCase().includes('sla');
+    
+    if (isSlaTemplate && (editingTemplate?.content?.length || 0) > 200) {
+      newErrors.content = 'Tin nhắn SLA không được vượt quá 200 ký tự';
+    }
+
+    if (editingTemplate?.channel === 'SMS' && (editingTemplate.content?.length || 0) > 160) {
+      // Warning only, but let's show it
+    }
+
+    if (Object.keys(newErrors).length > 0) {
+      setErrors(newErrors);
+      return;
+    }
+
+    const newTemplate: NotificationTemplate = {
+      id: editingTemplate?.id || `TMP-${Math.floor(Math.random() * 1000)}`,
+      name: editingTemplate?.name || '',
+      eventGroup: editingTemplate?.eventGroup || 'G2B Ticket',
+      channel: editingTemplate?.channel || 'Email',
+      subject: editingTemplate?.subject,
+      content: editingTemplate?.content || '',
+      status: editingTemplate?.status || 'active',
+      variables: editingTemplate?.variables || [],
+      createdAt: editingTemplate?.createdAt || new Date().toISOString(),
+      updatedAt: new Date().toISOString()
+    };
+
+    if (editingTemplate?.id) {
+      setTemplates(templates.map(t => t.id === editingTemplate.id ? newTemplate : t));
+      onLog(`Cập nhật mẫu thông báo: ${newTemplate.name}`, 'Thông báo');
+    } else {
+      setTemplates([...templates, newTemplate]);
+      onLog(`Thêm mới mẫu thông báo: ${newTemplate.name}`, 'Thông báo');
+    }
+
+    setIsModalOpen(false);
+    setEditingTemplate(null);
+    setErrors({});
+    toast.success('Lưu mẫu thông báo thành công');
+  };
+
+  const toggleStatus = (id: string, type: 'sla' | 'template') => {
+    if (type === 'sla') {
+      const rule = slaRules.find(r => r.id === id);
+      if (rule) {
+        const newStatus = rule.status === 'active' ? 'inactive' : 'active';
+        if (window.confirm(`Bạn có chắc chắn muốn ${newStatus === 'active' ? 'kích hoạt' : 'vô hiệu hóa'} quy tắc SLA này?`)) {
+          setSlaRules(prev => prev.map(r => r.id === id ? { ...r, status: newStatus } : r));
+          onLog(`Thay đổi trạng thái SLA ${rule.ticketType} sang ${newStatus}`, 'SLA');
+          toast.success(`Đã ${newStatus === 'active' ? 'kích hoạt' : 'vô hiệu hóa'} quy tắc SLA`);
+        }
+      }
+    } else {
+      const template = templates.find(t => t.id === id);
+      if (template) {
+        const newStatus = template.status === 'active' ? 'inactive' : 'active';
+        setTemplates(prev => prev.map(t => t.id === id ? { ...t, status: newStatus } : t));
+        onLog(`Thay đổi trạng thái mẫu thông báo ${template.name} sang ${newStatus}`, 'Thông báo');
+      }
+    }
+  };
+
+  return (
+    <div className="space-y-10">
+      <div className="flex items-center gap-6 border-b border-slate-200 pb-px">
+        <button 
+          onClick={() => setActiveSubTab('sla')}
+          className={`px-4 py-2 text-sm font-bold transition-all relative ${activeSubTab === 'sla' ? 'text-blue-600' : 'text-slate-500 hover:text-slate-700'}`}
+        >
+          Cấu hình SLA
+          {activeSubTab === 'sla' && <motion.div layoutId="subtab" className="absolute bottom-0 left-0 right-0 h-0.5 bg-blue-600" />}
+        </button>
+        <button 
+          onClick={() => setActiveSubTab('templates')}
+          className={`px-4 py-2 text-sm font-bold transition-all relative ${activeSubTab === 'templates' ? 'text-blue-600' : 'text-slate-500 hover:text-slate-700'}`}
+        >
+          Mẫu thông báo
+          {activeSubTab === 'templates' && <motion.div layoutId="subtab" className="absolute bottom-0 left-0 right-0 h-0.5 bg-blue-600" />}
+        </button>
+      </div>
+
+      <div className="flex justify-between items-center">
+        <h3 className="text-lg font-bold text-slate-900">
+          {activeSubTab === 'sla' ? 'Danh sách quy tắc SLA' : 'Danh sách mẫu thông báo'}
+        </h3>
+        <button 
+          onClick={() => {
+            if (activeSubTab === 'sla') {
+              setEditingSla({ status: 'active', commitmentTime: 0, reminderTime: 0 });
+              setEditingTemplate(null);
+            } else {
+              setEditingTemplate({ status: 'active', channel: 'Email', variables: ['[Ten_Doanh_Nghiep]', '[Ma_Ticket]'] });
+              setEditingSla(null);
+            }
+            setIsModalOpen(true);
+          }}
+          className="flex items-center gap-2 px-4 py-2 bg-blue-600 text-white rounded-xl text-sm font-bold hover:bg-blue-700 transition-all shadow-lg shadow-blue-600/20"
+        >
+          <Plus size={18} />
+          Thêm mới
+        </button>
+      </div>
+
+      {activeSubTab === 'sla' ? (
+        <div className="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
+          <table className="w-full text-left border-collapse">
+            <thead>
+              <tr className="bg-slate-50 border-b border-slate-200">
+                <th className="px-6 py-4 text-xs font-bold text-slate-500 uppercase tracking-wider">Loại Ticket</th>
+                <th className="px-6 py-4 text-xs font-bold text-slate-500 uppercase tracking-wider">Thời gian cam kết</th>
+                <th className="px-6 py-4 text-xs font-bold text-slate-500 uppercase tracking-wider">Nhắc trước hạn</th>
+                <th className="px-6 py-4 text-xs font-bold text-slate-500 uppercase tracking-wider">Hành động leo thang</th>
+                <th className="px-6 py-4 text-xs font-bold text-slate-500 uppercase tracking-wider text-center">Trạng thái</th>
+                <th className="px-6 py-4 text-xs font-bold text-slate-500 uppercase tracking-wider text-right">Thao tác</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-100">
+              {slaRules.map(rule => (
+                <tr key={rule.id} className="hover:bg-slate-50/50 transition-colors group">
+                  <td className="px-6 py-4">
+                    <div className="font-bold text-slate-900">{rule.ticketType}</div>
+                    <div className="text-[10px] text-slate-400 font-mono uppercase">{rule.id}</div>
+                  </td>
+                  <td className="px-6 py-4">
+                    <div className="flex items-center gap-2 text-slate-600">
+                      <Clock size={14} className="text-slate-400" />
+                      <span className="text-sm font-medium">{rule.commitmentTime} giờ</span>
+                    </div>
+                  </td>
+                  <td className="px-6 py-4 text-sm text-slate-600">
+                    {rule.reminderTime} giờ
+                  </td>
+                  <td className="px-6 py-4 text-sm text-slate-600 max-w-xs truncate">
+                    {rule.escalationAction}
+                  </td>
+                  <td className="px-6 py-4">
+                    <div className="flex justify-center">
+                      <button 
+                        onClick={() => toggleStatus(rule.id, 'sla')}
+                        className={`transition-colors ${rule.status === 'active' ? 'text-emerald-500' : 'text-slate-300'}`}
+                      >
+                        {rule.status === 'active' ? <ToggleRight size={28} /> : <ToggleLeft size={28} />}
+                      </button>
+                    </div>
+                  </td>
+                  <td className="px-6 py-4 text-right">
+                    <div className="flex justify-end gap-2">
+                      <button 
+                        onClick={() => {
+                          setEditingSla(rule);
+                          setIsModalOpen(true);
+                        }}
+                        className="p-2 text-slate-400 hover:text-blue-600 hover:bg-blue-50 rounded-lg transition-all"
+                      >
+                        <Edit2 size={16} />
+                      </button>
+                      <button 
+                        onClick={() => setDeleteConfirm({ id: rule.id, type: 'sla', name: rule.ticketType })}
+                        className="p-2 text-slate-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition-all"
+                        title="Xóa quy tắc SLA"
+                      >
+                        <Trash2 size={16} />
+                      </button>
+                    </div>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      ) : (
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+          {templates.map(template => (
+            <div key={template.id} className="bg-white rounded-xl border border-slate-200 shadow-sm p-5 space-y-4 hover:shadow-md transition-all group relative">
+              <div className="flex justify-between items-start">
+                <div className="space-y-1">
+                  <div className="flex items-center gap-2">
+                    <span className={`px-2 py-0.5 rounded text-[10px] font-bold uppercase ${
+                      template.channel === 'Email' ? 'bg-blue-50 text-blue-600' :
+                      template.channel === 'SMS' ? 'bg-orange-50 text-orange-600' :
+                      'bg-purple-50 text-purple-600'
+                    }`}>
+                      {template.channel}
+                    </span>
+                    <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">{template.eventGroup}</span>
+                  </div>
+                  <h4 className="font-bold text-slate-900">{template.name}</h4>
+                </div>
+                <button 
+                  onClick={() => toggleStatus(template.id, 'template')}
+                  className={`transition-colors ${template.status === 'active' ? 'text-emerald-500' : 'text-slate-300'}`}
+                >
+                  {template.status === 'active' ? <ToggleRight size={24} /> : <ToggleLeft size={24} />}
+                </button>
+              </div>
+              
+              <div className="p-3 bg-slate-50 rounded-lg border border-slate-100 min-h-[100px]">
+                {template.subject && (
+                  <div className="text-xs font-bold text-slate-700 mb-1 truncate">Tiêu đề: {template.subject}</div>
+                )}
+                <p className="text-xs text-slate-500 line-clamp-4 whitespace-pre-wrap">{template.content}</p>
+              </div>
+
+              <div className="flex flex-wrap gap-1">
+                {template.variables.slice(0, 3).map(v => (
+                  <span key={v} className="px-1.5 py-0.5 bg-slate-100 text-slate-500 rounded text-[9px] font-mono">{v}</span>
+                ))}
+                {template.variables.length > 3 && (
+                  <span className="px-1.5 py-0.5 bg-slate-100 text-slate-500 rounded text-[9px] font-mono">+{template.variables.length - 3}</span>
+                )}
+              </div>
+
+              <div className="flex justify-end gap-2 pt-2 border-t border-slate-50">
+                <button 
+                  onClick={() => {
+                    setEditingTemplate(template);
+                    setIsModalOpen(true);
+                  }}
+                  className="p-1.5 text-slate-400 hover:text-blue-600 hover:bg-blue-50 rounded-lg transition-all"
+                >
+                  <Edit2 size={14} />
+                </button>
+                <button 
+                  onClick={() => setDeleteConfirm({ id: template.id, type: 'template', name: template.name })}
+                  className="p-1.5 text-slate-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition-all"
+                  title="Xóa mẫu thông báo"
+                >
+                  <Trash2 size={14} />
+                </button>
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+
+      {/* Modal for SLA / Template */}
+      <AnimatePresence>
+        {isModalOpen && (
+          <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-sm">
+            <motion.div 
+              initial={{ opacity: 0, scale: 0.95 }}
+              animate={{ opacity: 1, scale: 1 }}
+              exit={{ opacity: 0, scale: 0.95 }}
+              className="bg-white rounded-2xl shadow-2xl w-full max-w-2xl overflow-hidden"
+            >
+              <div className="p-6 border-b border-slate-100 flex items-center justify-between bg-slate-50/50">
+                <h3 className="font-bold text-slate-900 flex items-center gap-2">
+                  {activeSubTab === 'sla' ? (
+                    <Clock size={18} className="text-blue-600" />
+                  ) : (
+                    <FileText size={18} className="text-blue-600" />
+                  )}
+                  {editingSla?.id || editingTemplate?.id ? 'Cập nhật' : 'Thêm mới'} {activeSubTab === 'sla' ? 'quy tắc SLA' : 'mẫu thông báo'}
+                </h3>
+                <button 
+                  onClick={() => {
+                    setIsModalOpen(false);
+                    setEditingSla(null);
+                    setEditingTemplate(null);
+                    setErrors({});
+                  }}
+                  className="p-1 hover:bg-slate-200 rounded-full transition-colors"
+                >
+                  <X size={20} className="text-slate-400" />
+                </button>
+              </div>
+
+              <div className="p-6 overflow-y-auto max-h-[70vh]">
+                {activeSubTab === 'sla' ? (
+                  <div className="space-y-4">
+                    <div className="space-y-1.5">
+                      <label className="text-xs font-bold text-slate-500 uppercase tracking-wider">Loại Ticket (*)</label>
+                      <input 
+                        type="text" 
+                        value={editingSla?.ticketType || ''}
+                        onChange={(e) => setEditingSla({ ...editingSla, ticketType: e.target.value })}
+                        placeholder="Ví dụ: Sự cố hạ tầng điện"
+                        className={`w-full px-4 py-2 bg-slate-50 border rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/20 ${errors.ticketType ? 'border-red-500' : 'border-slate-200'}`}
+                      />
+                      {errors.ticketType && <p className="text-[10px] text-red-500 font-bold">{errors.ticketType}</p>}
+                    </div>
+
+                    <div className="grid grid-cols-2 gap-4">
+                      <div className="space-y-1.5">
+                        <label className="text-xs font-bold text-slate-500 uppercase tracking-wider">Thời gian cam kết (giờ) (*)</label>
+                        <input 
+                          type="number" 
+                          value={editingSla?.commitmentTime || ''}
+                          onChange={(e) => setEditingSla({ ...editingSla, commitmentTime: parseFloat(e.target.value) || 0 })}
+                          className={`w-full px-4 py-2 bg-slate-50 border rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/20 ${errors.commitmentTime ? 'border-red-500' : 'border-slate-200'}`}
+                        />
+                        {errors.commitmentTime && <p className="text-[10px] text-red-500 font-bold">{errors.commitmentTime}</p>}
+                      </div>
+                      <div className="space-y-1.5">
+                        <label className="text-xs font-bold text-slate-500 uppercase tracking-wider">Nhắc trước hạn (giờ)</label>
+                        <input 
+                          type="number" 
+                          value={editingSla?.reminderTime || ''}
+                          onChange={(e) => setEditingSla({ ...editingSla, reminderTime: parseFloat(e.target.value) || 0 })}
+                          className={`w-full px-4 py-2 bg-slate-50 border rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/20 ${errors.reminderTime ? 'border-red-500' : 'border-slate-200'}`}
+                        />
+                        {errors.reminderTime && <p className="text-[10px] text-red-500 font-bold">{errors.reminderTime}</p>}
+                      </div>
+                    </div>
+
+                    <div className="space-y-1.5">
+                      <div className="flex justify-between items-center">
+                        <label className="text-xs font-bold text-slate-500 uppercase tracking-wider">Hành động khi trễ hạn</label>
+                        <span className={`text-[10px] font-bold ${(editingSla?.escalationAction?.length || 0) > 200 ? 'text-red-500' : 'text-slate-400'}`}>
+                          {editingSla?.escalationAction?.length || 0}/200 ký tự
+                        </span>
+                      </div>
+                      <textarea 
+                        value={editingSla?.escalationAction || ''}
+                        onChange={(e) => setEditingSla({ ...editingSla, escalationAction: e.target.value })}
+                        placeholder="Ví dụ: Tự động CC email cho Trưởng phòng"
+                        rows={3}
+                        className={`w-full px-4 py-2 bg-slate-50 border rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/20 ${errors.escalationAction ? 'border-red-500' : 'border-slate-200'}`}
+                      />
+                      {errors.escalationAction && <p className="text-[10px] text-red-500 font-bold">{errors.escalationAction}</p>}
+                      <p className="text-[10px] text-slate-400 italic font-medium">
+                        * Lưu ý: Các thay đổi sẽ chỉ áp dụng cho các Ticket phát sinh sau thời điểm cập nhật.
+                      </p>
+                    </div>
+                  </div>
+                ) : (
+                  <div className="space-y-4">
+                    <div className="grid grid-cols-2 gap-4">
+                      <div className="space-y-1.5">
+                        <label className="text-xs font-bold text-slate-500 uppercase tracking-wider">Kênh gửi (*)</label>
+                        <select 
+                          value={editingTemplate?.channel || 'Email'}
+                          onChange={(e) => setEditingTemplate({ ...editingTemplate, channel: e.target.value as any })}
+                          className="w-full px-4 py-2 bg-slate-50 border border-slate-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/20"
+                        >
+                          <option value="Email">Email</option>
+                          <option value="SMS">SMS</option>
+                          <option value="Push">Push Notification</option>
+                        </select>
+                      </div>
+                      <div className="space-y-1.5">
+                        <label className="text-xs font-bold text-slate-500 uppercase tracking-wider">Nhóm sự kiện</label>
+                        <input 
+                          type="text" 
+                          value={editingTemplate?.eventGroup || ''}
+                          onChange={(e) => setEditingTemplate({ ...editingTemplate, eventGroup: e.target.value })}
+                          className="w-full px-4 py-2 bg-slate-50 border border-slate-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/20"
+                        />
+                      </div>
+                    </div>
+
+                    <div className="space-y-1.5">
+                      <label className="text-xs font-bold text-slate-500 uppercase tracking-wider">Tên mẫu (*)</label>
+                      <input 
+                        type="text" 
+                        value={editingTemplate?.name || ''}
+                        onChange={(e) => setEditingTemplate({ ...editingTemplate, name: e.target.value })}
+                        className={`w-full px-4 py-2 bg-slate-50 border rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/20 ${errors.name ? 'border-red-500' : 'border-slate-200'}`}
+                      />
+                      {errors.name && <p className="text-[10px] text-red-500 font-bold">{errors.name}</p>}
+                    </div>
+
+                    {editingTemplate?.channel === 'Email' && (
+                      <div className="space-y-1.5">
+                        <label className="text-xs font-bold text-slate-500 uppercase tracking-wider">Tiêu đề Email</label>
+                        <input 
+                          type="text" 
+                          value={editingTemplate?.subject || ''}
+                          onChange={(e) => setEditingTemplate({ ...editingTemplate, subject: e.target.value })}
+                          className="w-full px-4 py-2 bg-slate-50 border border-slate-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/20"
+                        />
+                      </div>
+                    )}
+
+                    <div className="space-y-1.5">
+                      <div className="flex justify-between items-center">
+                        <label className="text-xs font-bold text-slate-500 uppercase tracking-wider">Nội dung (*)</label>
+                        {editingTemplate?.channel === 'SMS' ? (
+                          <span className={`text-[10px] font-bold ${(editingTemplate.content?.length || 0) > 160 ? 'text-red-500' : 'text-slate-400'}`}>
+                            {editingTemplate.content?.length || 0}/160 ký tự
+                          </span>
+                        ) : (editingTemplate?.eventGroup?.toLowerCase().includes('sla') || editingTemplate?.name?.toLowerCase().includes('sla')) ? (
+                          <span className={`text-[10px] font-bold ${(editingTemplate.content?.length || 0) > 200 ? 'text-red-500' : 'text-slate-400'}`}>
+                            {editingTemplate.content?.length || 0}/200 ký tự
+                          </span>
+                        ) : null}
+                      </div>
+                      <textarea 
+                        value={editingTemplate?.content || ''}
+                        onChange={(e) => setEditingTemplate({ ...editingTemplate, content: e.target.value })}
+                        rows={6}
+                        className={`w-full px-4 py-2 bg-slate-50 border rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/20 ${errors.content ? 'border-red-500' : 'border-slate-200'}`}
+                      />
+                      {errors.content && <p className="text-[10px] text-red-500 font-bold">{errors.content}</p>}
+                    </div>
+
+                    <div className="space-y-2">
+                      <label className="text-xs font-bold text-slate-500 uppercase tracking-wider">Biến động khả dụng (Nhấn để chèn)</label>
+                      <div className="flex flex-wrap gap-2">
+                        {['[Ten_Doanh_Nghiep]', '[Ma_Ticket]', '[Thoi_Gian]', '[SLA_Time]', '[Ket_Qua]'].map(v => (
+                          <button 
+                            key={v}
+                            onClick={() => setEditingTemplate({ ...editingTemplate, content: (editingTemplate.content || '') + v })}
+                            className="px-2 py-1 bg-slate-100 text-slate-600 rounded text-[10px] font-mono hover:bg-blue-50 hover:text-blue-600 transition-colors"
+                          >
+                            {v}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  </div>
+                )}
+              </div>
+
+              <div className="p-6 bg-slate-50 border-t border-slate-100 flex justify-end gap-3">
+                <button 
+                  onClick={() => {
+                    setIsModalOpen(false);
+                    setEditingSla(null);
+                    setEditingTemplate(null);
+                    setErrors({});
+                  }}
+                  className="px-4 py-2 text-sm font-bold text-slate-600 hover:bg-slate-200 rounded-lg transition-colors"
+                >
+                  Hủy
+                </button>
+                <button 
+                  onClick={activeSubTab === 'sla' ? handleSaveSla : handleSaveTemplate}
+                  disabled={activeSubTab === 'sla' && (editingSla?.commitmentTime || 0) <= 0}
+                  className="px-6 py-2 bg-blue-600 text-white rounded-lg text-sm font-bold hover:bg-blue-700 transition-all shadow-lg shadow-blue-600/20 disabled:opacity-50 disabled:cursor-not-allowed"
+                >
+                  Lưu cấu hình
+                </button>
+              </div>
+            </motion.div>
+          </div>
+        )}
+      </AnimatePresence>
+
+      {/* Delete Confirmation Modal */}
+      <AnimatePresence>
+        {deleteConfirm && (
+          <div className="fixed inset-0 z-[200] flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-sm">
+            <motion.div 
+              initial={{ opacity: 0, scale: 0.95 }}
+              animate={{ opacity: 1, scale: 1 }}
+              exit={{ opacity: 0, scale: 0.95 }}
+              className="bg-white rounded-2xl shadow-2xl w-full max-w-md overflow-hidden"
+            >
+              <div className="p-6 border-b border-slate-100 flex items-center justify-between bg-slate-50/50">
+                <h3 className="font-bold text-slate-900 flex items-center gap-2">
+                  <AlertTriangle size={18} className="text-red-500" />
+                  Xác nhận xóa
+                </h3>
+                <button 
+                  onClick={() => setDeleteConfirm(null)}
+                  className="p-1 hover:bg-slate-200 rounded-full transition-colors"
+                >
+                  <X size={20} className="text-slate-400" />
+                </button>
+              </div>
+              <div className="p-8 text-center space-y-4">
+                <div className="w-16 h-16 bg-red-50 rounded-full flex items-center justify-center mx-auto">
+                  <Trash2 size={32} className="text-red-500" />
+                </div>
+                <div className="space-y-2">
+                  <p className="text-slate-600">
+                    Bạn có chắc chắn muốn xóa {deleteConfirm.type === 'sla' ? 'quy tắc SLA' : 'mẫu thông báo'}:
+                  </p>
+                  <p className="font-black text-slate-900 text-lg">
+                    {deleteConfirm.name}
+                  </p>
+                  {deleteConfirm.type === 'sla' && (
+                    <p className="text-xs text-slate-400 italic">
+                      Lưu ý: Hệ thống sẽ áp dụng cơ chế xóa mềm (Soft-delete) để bảo toàn dữ liệu báo cáo lịch sử.
+                    </p>
+                  )}
+                </div>
+              </div>
+              <div className="p-6 bg-slate-50 border-t border-slate-100 flex gap-3">
+                <button 
+                  onClick={() => setDeleteConfirm(null)}
+                  className="flex-1 px-4 py-2.5 bg-white border border-slate-200 text-slate-600 rounded-xl text-sm font-bold hover:bg-slate-50 transition-all"
+                >
+                  Hủy bỏ
+                </button>
+                <button 
+                  onClick={handleConfirmDelete}
+                  className="flex-1 px-4 py-2.5 bg-red-600 text-white rounded-xl text-sm font-bold hover:bg-red-700 shadow-lg shadow-red-200 transition-all"
+                >
+                  Đồng ý xóa
+                </button>
+              </div>
+            </motion.div>
+          </div>
+        )}
+      </AnimatePresence>
+    </div>
+  );
+};
+
 const SecurityAudit = ({ logs }: { logs: AuditLog[] }) => {
   const [activeSubTab, setActiveSubTab] = useState<'audit' | 'login' | 'policy'>('audit');
   const [loginLogs, setLoginLogs] = useState<LoginLog[]>([
@@ -4201,6 +5386,340 @@ const LoginHistory = ({ logs }: { logs: LoginLog[] }) => {
           </tbody>
         </table>
       </div>
+    </div>
+  );
+};
+
+const GISManagement = ({ onLog }: { onLog: (action: string, module: string) => void }) => {
+  const [phase, setPhase] = useState<'upload' | 'mapping' | 'processing' | 'success'>('upload');
+  const [file, setFile] = useState<File | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [isDragging, setIsDragging] = useState(false);
+  const [fileFields, setFileFields] = useState<string[]>([]);
+  const [mapping, setMapping] = useState<Record<string, string>>({});
+  const [progress, setProgress] = useState(0);
+
+  const SYSTEM_FIELDS = [
+    { id: 'plot_code', label: 'Mã Lô đất', required: true },
+    { id: 'zone_name', label: 'Tên KCN', required: true },
+    { id: 'area_ha', label: 'Diện tích (ha)', required: true },
+    { id: 'usage_type', label: 'Loại hình sử dụng', required: false },
+    { id: 'status', label: 'Trạng thái', required: false },
+    { id: 'geometry', label: 'Dữ liệu Hình học (Geometry)', required: true },
+  ];
+
+  const handleFile = (selectedFile: File) => {
+    setError(null);
+    const extension = selectedFile.name.split('.').pop()?.toLowerCase();
+    const allowedExtensions = ['zip', 'geojson', 'json'];
+    
+    if (!allowedExtensions.includes(extension || '')) {
+      setError('Định dạng file không hợp lệ. Vui lòng sử dụng .zip (Shapefile) hoặc .geojson, .json.');
+      return;
+    }
+
+    // Mock size limit (e.g., 50MB)
+    if (selectedFile.size > 50 * 1024 * 1024) {
+      setError('File vượt quá dung lượng cho phép (50MB). Vui lòng kiểm tra lại.');
+      return;
+    }
+
+    setFile(selectedFile);
+    
+    // Simulate reading file fields
+    setTimeout(() => {
+      if (extension === 'zip') {
+        setFileFields(['FID', 'Shape', 'Ma_Lo_Dat', 'Ten_KCN', 'Dien_Tich', 'Loai_Hinh', 'Trang_Thai']);
+      } else {
+        setFileFields(['id', 'geometry', 'plotCode', 'zoneName', 'area', 'type', 'status']);
+      }
+      setPhase('mapping');
+    }, 1000);
+  };
+
+  const handleUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+    if (e.target.files?.[0]) {
+      handleFile(e.target.files[0]);
+    }
+  };
+
+  const startProcessing = () => {
+    setPhase('processing');
+    let p = 0;
+    const interval = setInterval(() => {
+      p += Math.random() * 15;
+      if (p >= 100) {
+        p = 100;
+        clearInterval(interval);
+        setTimeout(() => {
+          setPhase('success');
+          onLog(`Tải lên dữ liệu GIS: ${file?.name}`, 'GIS');
+        }, 500);
+      }
+      setProgress(p);
+    }, 300);
+  };
+
+  return (
+    <div className="space-y-6">
+      <div className="flex items-center justify-between">
+        <div>
+          <h2 className="text-xl font-bold text-slate-900">Cập nhật dữ liệu không gian</h2>
+          <p className="text-sm text-slate-500">Tải lên file Shapefile hoặc GeoJSON để cập nhật Layer bản đồ</p>
+        </div>
+        <div className="flex items-center gap-2">
+          <div className={`w-8 h-8 rounded-full flex items-center justify-center text-xs font-bold ${phase === 'upload' ? 'bg-blue-600 text-white' : 'bg-emerald-100 text-emerald-600'}`}>
+            {phase === 'upload' ? '1' : <CheckCircle size={16} />}
+          </div>
+          <div className="w-8 h-px bg-slate-200" />
+          <div className={`w-8 h-8 rounded-full flex items-center justify-center text-xs font-bold ${phase === 'mapping' ? 'bg-blue-600 text-white' : phase === 'upload' ? 'bg-slate-100 text-slate-400' : 'bg-emerald-100 text-emerald-600'}`}>
+            {phase === 'mapping' ? '2' : phase === 'upload' ? '2' : <CheckCircle size={16} />}
+          </div>
+          <div className="w-8 h-px bg-slate-200" />
+          <div className={`w-8 h-8 rounded-full flex items-center justify-center text-xs font-bold ${phase === 'processing' ? 'bg-blue-600 text-white' : phase === 'success' ? 'bg-emerald-100 text-emerald-600' : 'bg-slate-100 text-slate-400'}`}>
+            {phase === 'success' ? <CheckCircle size={16} /> : '3'}
+          </div>
+        </div>
+      </div>
+
+      <AnimatePresence mode="wait">
+        {phase === 'upload' && (
+          <motion.div
+            key="upload"
+            initial={{ opacity: 0, y: 10 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -10 }}
+            className="space-y-6"
+          >
+            <div 
+              onDragOver={(e) => { e.preventDefault(); setIsDragging(true); }}
+              onDragLeave={() => setIsDragging(false)}
+              onDrop={(e) => {
+                e.preventDefault();
+                setIsDragging(false);
+                if (e.dataTransfer.files?.[0]) handleFile(e.dataTransfer.files[0]);
+              }}
+              className={`relative border-2 border-dashed rounded-3xl p-12 transition-all flex flex-col items-center justify-center text-center ${
+                isDragging ? 'border-blue-500 bg-blue-50' : 'border-slate-200 bg-white hover:border-slate-300'
+              }`}
+            >
+              <div className="w-20 h-20 bg-blue-50 rounded-full flex items-center justify-center text-blue-600 mb-6">
+                <UploadCloud size={40} />
+              </div>
+              <h3 className="text-lg font-bold text-slate-900 mb-2">Kéo thả file vào đây</h3>
+              <p className="text-sm text-slate-500 mb-8 max-w-sm">
+                Hỗ trợ định dạng .zip (Shapefile) hoặc .geojson, .json. Dung lượng tối đa 50MB.
+              </p>
+              
+              <label className="px-8 py-3 bg-slate-900 text-white rounded-xl font-bold text-sm cursor-pointer hover:bg-slate-800 transition-all shadow-lg">
+                Chọn file từ máy tính
+                <input type="file" className="hidden" onChange={handleUpload} accept=".zip,.geojson,.json" />
+              </label>
+
+              {error && (
+                <motion.div 
+                  initial={{ opacity: 0, scale: 0.95 }}
+                  animate={{ opacity: 1, scale: 1 }}
+                  className="mt-6 p-4 bg-red-50 border border-red-100 rounded-2xl flex items-center gap-3 text-red-600"
+                >
+                  <AlertCircle size={20} />
+                  <span className="text-sm font-bold">{error}</span>
+                </motion.div>
+              )}
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+              <div className="p-6 bg-white rounded-2xl border border-slate-100 shadow-sm space-y-3">
+                <div className="w-10 h-10 bg-emerald-50 rounded-xl flex items-center justify-center text-emerald-600">
+                  <ShieldCheck size={20} />
+                </div>
+                <h4 className="text-sm font-bold text-slate-900">Bảo mật dữ liệu</h4>
+                <p className="text-xs text-slate-500 leading-relaxed">Dữ liệu được mã hóa và kiểm tra an toàn trước khi xử lý vào hệ thống.</p>
+              </div>
+              <div className="p-6 bg-white rounded-2xl border border-slate-100 shadow-sm space-y-3">
+                <div className="w-10 h-10 bg-blue-50 rounded-xl flex items-center justify-center text-blue-600">
+                  <Activity size={20} />
+                </div>
+                <h4 className="text-sm font-bold text-slate-900">Xử lý tự động</h4>
+                <p className="text-xs text-slate-500 leading-relaxed">Hệ thống tự động nhận diện các đối tượng không gian và vẽ lên bản đồ.</p>
+              </div>
+              <div className="p-6 bg-white rounded-2xl border border-slate-100 shadow-sm space-y-3">
+                <div className="w-10 h-10 bg-purple-50 rounded-xl flex items-center justify-center text-purple-600">
+                  <Database size={20} />
+                </div>
+                <h4 className="text-sm font-bold text-slate-900">Lưu trữ tập trung</h4>
+                <p className="text-xs text-slate-500 leading-relaxed">Tích hợp trực tiếp vào cơ sở dữ liệu GIS của tỉnh và các KCN.</p>
+              </div>
+            </div>
+          </motion.div>
+        )}
+
+        {phase === 'mapping' && (
+          <motion.div
+            key="mapping"
+            initial={{ opacity: 0, x: 20 }}
+            animate={{ opacity: 1, x: 0 }}
+            exit={{ opacity: 0, x: -20 }}
+            className="space-y-6"
+          >
+            <div className="bg-white rounded-3xl border border-slate-200 shadow-sm overflow-hidden">
+              <div className="p-6 border-b border-slate-100 bg-slate-50/50 flex items-center justify-between">
+                <div className="flex items-center gap-3">
+                  <div className="w-10 h-10 bg-blue-100 rounded-xl flex items-center justify-center text-blue-600">
+                    <ListTree size={20} />
+                  </div>
+                  <div>
+                    <h3 className="text-sm font-bold text-slate-900">Ghép nối dữ liệu (Field Mapping)</h3>
+                    <p className="text-[10px] text-slate-500">Ánh xạ các trường từ file {file?.name} vào hệ thống</p>
+                  </div>
+                </div>
+                <div className="text-xs font-bold text-slate-400 uppercase tracking-widest">
+                  {fileFields.length} trường được tìm thấy
+                </div>
+              </div>
+
+              <div className="p-0">
+                <table className="w-full text-left border-collapse">
+                  <thead>
+                    <tr className="bg-slate-50/50 border-b border-slate-100">
+                      <th className="px-8 py-4 text-[10px] font-black text-slate-400 uppercase tracking-widest">Trường Hệ thống</th>
+                      <th className="px-8 py-4 text-[10px] font-black text-slate-400 uppercase tracking-widest text-center">Ánh xạ</th>
+                      <th className="px-8 py-4 text-[10px] font-black text-slate-400 uppercase tracking-widest">Trường trong File</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-50">
+                    {SYSTEM_FIELDS.map((field) => (
+                      <tr key={field.id} className="hover:bg-slate-50/50 transition-colors">
+                        <td className="px-8 py-4">
+                          <div className="flex flex-col">
+                            <span className="text-sm font-bold text-slate-700">
+                              {field.label}
+                              {field.required && <span className="text-red-500 ml-1">*</span>}
+                            </span>
+                            <span className="text-[10px] text-slate-400">ID: {field.id}</span>
+                          </div>
+                        </td>
+                        <td className="px-8 py-4 text-center">
+                          <ArrowRight size={16} className="mx-auto text-slate-300" />
+                        </td>
+                        <td className="px-8 py-4">
+                          <select 
+                            className="w-full px-4 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-medium focus:outline-none focus:ring-2 focus:ring-blue-500/20"
+                            value={mapping[field.id] || ''}
+                            onChange={(e) => setMapping({ ...mapping, [field.id]: e.target.value })}
+                          >
+                            <option value="">-- Chọn trường --</option>
+                            {fileFields.map(f => (
+                              <option key={f} value={f}>{f}</option>
+                            ))}
+                          </select>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+
+            <div className="flex items-center justify-between">
+              <button 
+                onClick={() => setPhase('upload')}
+                className="px-6 py-3 text-sm font-bold text-slate-500 hover:text-slate-700 transition-colors"
+              >
+                Quay lại
+              </button>
+              <button 
+                onClick={startProcessing}
+                disabled={SYSTEM_FIELDS.filter(f => f.required).some(f => !mapping[f.id])}
+                className="px-8 py-3 bg-blue-600 text-white rounded-xl font-bold text-sm hover:bg-blue-700 transition-all shadow-lg shadow-blue-600/20 disabled:opacity-50 disabled:cursor-not-allowed"
+              >
+                Tiến hành xử lý & Vẽ bản đồ
+              </button>
+            </div>
+          </motion.div>
+        )}
+
+        {phase === 'processing' && (
+          <motion.div
+            key="processing"
+            initial={{ opacity: 0, scale: 0.95 }}
+            animate={{ opacity: 1, scale: 1 }}
+            className="bg-white rounded-3xl border border-slate-200 shadow-sm p-12 flex flex-col items-center justify-center text-center space-y-8"
+          >
+            <div className="relative w-32 h-32">
+              <svg className="w-full h-full" viewBox="0 0 100 100">
+                <circle className="text-slate-100 stroke-current" strokeWidth="8" fill="transparent" r="40" cx="50" cy="50" />
+                <circle 
+                  className="text-blue-600 stroke-current transition-all duration-300" 
+                  strokeWidth="8" 
+                  strokeDasharray={251.2} 
+                  strokeDashoffset={251.2 - (251.2 * progress) / 100} 
+                  strokeLinecap="round" 
+                  fill="transparent" 
+                  r="40" 
+                  cx="50" 
+                  cy="50" 
+                />
+              </svg>
+              <div className="absolute inset-0 flex items-center justify-center">
+                <span className="text-2xl font-black text-slate-900">{Math.round(progress)}%</span>
+              </div>
+            </div>
+            
+            <div className="space-y-2">
+              <h3 className="text-lg font-bold text-slate-900">Đang xử lý dữ liệu không gian...</h3>
+              <p className="text-sm text-slate-500 max-w-sm">
+                Hệ thống đang phân tích các tọa độ và ánh xạ thuộc tính. Vui lòng không đóng trình duyệt.
+              </p>
+            </div>
+
+            <div className="w-full max-w-md space-y-4">
+              <div className="flex items-center justify-between text-[10px] font-bold uppercase tracking-widest text-slate-400">
+                <span>Trạng thái: {progress < 30 ? 'Đang đọc file' : progress < 70 ? 'Đang ánh xạ thuộc tính' : 'Đang vẽ đa giác'}</span>
+                <span>{Math.round(progress)} / 100</span>
+              </div>
+              <div className="h-1.5 w-full bg-slate-100 rounded-full overflow-hidden">
+                <div className="h-full bg-blue-600 transition-all duration-300" style={{ width: `${progress}%` }} />
+              </div>
+            </div>
+          </motion.div>
+        )}
+
+        {phase === 'success' && (
+          <motion.div
+            key="success"
+            initial={{ opacity: 0, scale: 0.95 }}
+            animate={{ opacity: 1, scale: 1 }}
+            className="bg-white rounded-3xl border border-slate-200 shadow-sm p-12 flex flex-col items-center justify-center text-center space-y-6"
+          >
+            <div className="w-20 h-20 bg-emerald-50 rounded-full flex items-center justify-center text-emerald-600 mb-2">
+              <CheckCircle size={40} />
+            </div>
+            <div className="space-y-2">
+              <h3 className="text-xl font-bold text-slate-900">Cập nhật dữ liệu thành công!</h3>
+              <p className="text-sm text-slate-500 max-w-md mx-auto">
+                Hệ thống đã hoàn tất việc vẽ hàng loạt các đối tượng không gian từ file <strong>{file?.name}</strong> lên bản đồ.
+              </p>
+            </div>
+            
+            <div className="flex items-center gap-4 pt-4">
+              <button 
+                onClick={() => setPhase('upload')}
+                className="px-6 py-3 bg-white border border-slate-200 text-slate-600 rounded-xl font-bold text-sm hover:bg-slate-50 transition-all"
+              >
+                Tải file khác
+              </button>
+              <button 
+                onClick={() => window.location.href = '/map'}
+                className="px-8 py-3 bg-slate-900 text-white rounded-xl font-bold text-sm hover:bg-slate-800 transition-all shadow-lg flex items-center gap-2"
+              >
+                <Map size={18} />
+                Xem trên Bản đồ
+              </button>
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
     </div>
   );
 };

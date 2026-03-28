@@ -9,28 +9,61 @@ import { IndustrialZonesList } from './components/IndustrialZonesList';
 import { IndustrialZoneDetail } from './components/IndustrialZoneDetail';
 import { IndustrialZoneForm } from './components/IndustrialZoneForm';
 import { motion, AnimatePresence } from 'motion/react';
-import { Factory, FileText, AlertCircle, Search, Filter, Download } from 'lucide-react';
+import { Factory, FileText, AlertCircle, Search, Filter, Download, Trash2, X } from 'lucide-react';
 import { AuthProvider, useAuth } from './AuthContext';
+import { ConfigProvider } from './ConfigContext';
 import { LoginPage } from './LoginPage';
 import { MFASetup } from './components/MFASetup';
 import { SystemAdmin } from './components/SystemAdmin';
 import { ProfilePage } from './components/ProfilePage';
 import { SettingsPage } from './components/SettingsPage';
+import { EnterpriseList } from './components/EnterpriseList';
+import { EnterpriseDetail } from './components/EnterpriseDetail';
+import { EnterpriseProjectModule } from './components/EnterpriseProjectModule';
+import { ProjectList } from './components/ProjectList';
+import { LegalRecords } from './components/LegalRecords';
+import { AIOCRRecords } from './components/AIOCRRecords';
+import { Toaster, toast } from 'sonner';
+import { BrowserRouter } from 'react-router-dom';
 
 import { DebugTools } from './components/DebugTools';
+import { Enterprise } from './types';
 
 const AppContent: React.FC = () => {
-  const { status, user, logout } = useAuth();
+  const { status, user, logout, roles, hasPermission } = useAuth();
   const [zones, setZones] = useState<IndustrialZone[]>(MOCK_ZONES);
   const [activeTab, setActiveTab] = useState<ActiveTab>('dashboard');
   const [selectedZoneForMap, setSelectedZoneForMap] = useState<IndustrialZone | null>(null);
   const [selectedPlotForMap, setSelectedPlotForMap] = useState<LandPlot | null>(null);
   const [selectedZoneForDetail, setSelectedZoneForDetail] = useState<IndustrialZone | null>(null);
   const [editingZoneForForm, setEditingZoneForForm] = useState<IndustrialZone | null>(null);
+  const [selectedEnterprise, setSelectedEnterprise] = useState<Enterprise | null>(null);
   const [isFormOpen, setIsFormOpen] = useState(false);
   const [forbiddenError, setForbiddenError] = useState<string | null>(null);
+  const [deleteConfirmation, setDeleteConfirmation] = useState<IndustrialZone | null>(null);
 
-  // Simulate direct URL access check
+  // Check module access based on permissions
+  React.useEffect(() => {
+    if (!user || !roles) return;
+
+    const userRole = roles.find(r => r.name === user.role);
+    if (!userRole) return;
+
+    // These tabs are always accessible
+    if (['profile', 'settings', 'drafts'].includes(activeTab)) {
+      setForbiddenError(null);
+      return;
+    }
+
+    const permission = userRole.permissions.find(p => p.module === activeTab);
+    if (permission && !permission.actions.view) {
+      setForbiddenError('Bạn không có quyền truy cập vào chức năng này');
+    } else {
+      setForbiddenError(null);
+    }
+  }, [activeTab, user, roles]);
+
+  // Simulate direct URL access check for data scope
   React.useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     const zoneId = params.get('zoneId');
@@ -40,8 +73,6 @@ const AppContent: React.FC = () => {
       
       if (!hasAccess) {
         setForbiddenError('Bạn không có quyền truy cập dữ liệu của khu vực này');
-      } else {
-        setForbiddenError(null);
       }
     }
   }, [user]);
@@ -54,10 +85,6 @@ const AppContent: React.FC = () => {
       return zones.filter(zone => (user.dataScope as string[]).includes(zone.id));
     }
     if (user.dataScope === 'Chỉ dữ liệu doanh nghiệp') {
-      // For now, assume they see nothing or we need more logic. 
-      // Let's assume they see the KCN they are associated with if we had that data.
-      // For the sake of the demo, let's say they see no zones in the general list/map
-      // unless we specifically assign them one.
       return [];
     }
     return [];
@@ -70,6 +97,18 @@ const AppContent: React.FC = () => {
   if (status === 'unauthenticated') {
     return <LoginPage />;
   }
+
+  const handleTabChange = (tab: ActiveTab) => {
+    setActiveTab(tab);
+    setSelectedEnterprise(null);
+    setSelectedZoneForDetail(null);
+  };
+
+  const handleDeleteZone = (zone: IndustrialZone) => {
+    setZones(zones.filter(z => z.id !== zone.id));
+    setDeleteConfirmation(null);
+    toast.success(`Đã xóa khu công nghiệp ${zone.ten_kcn} thành công`);
+  };
 
   const renderContent = () => {
     if (forbiddenError) {
@@ -100,8 +139,12 @@ const AppContent: React.FC = () => {
     switch (activeTab) {
       case 'dashboard':
         return <Dashboard />;
+      case 'legal':
+        return <LegalRecords />;
+      case 'ocr':
+        return <AIOCRRecords />;
       case 'map':
-        const mapRole = (user?.role === 'Super Admin' || user?.role === 'Admin' || user?.role === 'Quản trị viên' || user?.role === 'Chuyên viên') ? 'can_bo' : 'lanh_dao';
+        const mapRole = hasPermission('map', 'edit') ? 'can_bo' : 'lanh_dao';
         return (
           <MapView 
             zones={filteredZones} 
@@ -117,25 +160,153 @@ const AppContent: React.FC = () => {
         );
       case 'industrial_zones':
       case 'drafts':
-        const listRole = (user?.role === 'Super Admin' || user?.role === 'Admin' || user?.role === 'Quản trị viên' || user?.role === 'Chuyên viên') ? 'can_bo' : 'lanh_dao';
+        const listRole = (hasPermission('industrial_zones', 'edit') || hasPermission('industrial_zones', 'create')) ? 'can_bo' : 'lanh_dao';
         
-        if (selectedZoneForDetail) {
+        return (
+          <>
+            {selectedZoneForDetail ? (
+              <IndustrialZoneDetail 
+                zone={selectedZoneForDetail}
+                role={listRole}
+                onBack={() => setSelectedZoneForDetail(null)}
+                onEdit={(zone) => {
+                  setEditingZoneForForm(zone);
+                  setIsFormOpen(true);
+                }}
+                onViewOnMap={(target) => {
+                  if ('ten_kcn' in target) {
+                    setSelectedZoneForMap(target as IndustrialZone);
+                    setSelectedPlotForMap(null);
+                  } else {
+                    setSelectedPlotForMap(target as LandPlot);
+                    const zone = zones.find(z => z.id === (target as LandPlot).zoneId);
+                    if (zone) setSelectedZoneForMap(zone);
+                  }
+                  setActiveTab('map');
+                }}
+              />
+            ) : (
+              <IndustrialZonesList 
+                zones={zones} 
+                role={listRole}
+                showDraftsOnly={activeTab === 'drafts'}
+                onViewOnMap={(zone) => {
+                  setSelectedZoneForMap(zone);
+                  setActiveTab('map');
+                }}
+                onViewDetail={(zone) => {
+                  setSelectedZoneForDetail(zone);
+                }}
+                onEdit={(zone) => {
+                  setEditingZoneForForm(zone);
+                  setIsFormOpen(true);
+                }}
+                onDelete={(zone) => {
+                  // Check for sub-data as per BA Note
+                  const hasSubData = zone.enterprises && zone.enterprises.length > 0;
+                  if (hasSubData) {
+                    toast.error(`Không thể xóa KCN đang có dữ liệu thực thể phụ thuộc. Vui lòng chuyển trạng thái các thực thể con trước.`);
+                  } else {
+                    setDeleteConfirmation(zone);
+                  }
+                }}
+                onAdd={() => {
+                  setEditingZoneForForm(null);
+                  setIsFormOpen(true);
+                }}
+              />
+            )}
+
+            <AnimatePresence>
+              {isFormOpen && (
+                <IndustrialZoneForm 
+                  zone={editingZoneForForm}
+                  onCancel={() => setIsFormOpen(false)}
+                  onSave={(updatedZone) => {
+                    try {
+                      if (editingZoneForForm) {
+                        setZones(zones.map(z => z.id === updatedZone.id ? updatedZone : z));
+                        if (selectedZoneForDetail?.id === updatedZone.id) {
+                          setSelectedZoneForDetail(updatedZone);
+                        }
+                        toast.success(`Đã cập nhật khu công nghiệp ${updatedZone.ten_kcn} thành công`);
+                      } else {
+                        setZones([...zones, updatedZone]);
+                        toast.success(`Đã thêm mới khu công nghiệp ${updatedZone.ten_kcn} thành công`);
+                      }
+                      setIsFormOpen(false);
+                      // Mock Audit Log
+                      console.log('Audit Log:', {
+                        user: user?.email,
+                        time: new Date().toISOString(),
+                        action: editingZoneForForm ? 'UPDATE' : 'CREATE',
+                        target: updatedZone.ten_kcn
+                      });
+                    } catch (err) {
+                      toast.error('Có lỗi xảy ra khi lưu thông tin. Vui lòng thử lại.');
+                    }
+                  }}
+                />
+              )}
+            </AnimatePresence>
+
+            {/* Delete Confirmation Modal */}
+            <AnimatePresence>
+              {deleteConfirmation && (
+                <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm">
+                  <motion.div 
+                    initial={{ opacity: 0, scale: 0.95 }}
+                    animate={{ opacity: 1, scale: 1 }}
+                    exit={{ opacity: 0, scale: 0.95 }}
+                    className="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-md overflow-hidden"
+                  >
+                    <div className="p-6">
+                      <div className="flex items-center gap-4 mb-6">
+                        <div className="w-12 h-12 rounded-full bg-red-100 flex items-center justify-center text-red-600">
+                          <Trash2 size={24} />
+                        </div>
+                        <div>
+                          <h3 className="text-xl font-black text-slate-900 tracking-tight">Xác nhận xóa</h3>
+                          <p className="text-sm text-slate-500">Hành động này không thể hoàn tác.</p>
+                        </div>
+                      </div>
+                      <p className="text-slate-600 mb-8">
+                        Bạn có chắc chắn muốn xóa khu công nghiệp <span className="font-bold text-slate-900">{deleteConfirmation.ten_kcn}</span>? 
+                        Mọi dữ liệu liên quan sẽ bị gỡ bỏ khỏi hệ thống.
+                      </p>
+                      <div className="flex items-center gap-3">
+                        <button 
+                          onClick={() => setDeleteConfirmation(null)}
+                          className="flex-1 px-4 py-3 bg-slate-100 text-slate-700 rounded-xl font-bold text-sm hover:bg-slate-200 transition-all"
+                        >
+                          Hủy bỏ
+                        </button>
+                        <button 
+                          onClick={() => handleDeleteZone(deleteConfirmation)}
+                          className="flex-1 px-4 py-3 bg-red-600 text-white rounded-xl font-bold text-sm hover:bg-red-700 transition-all shadow-lg shadow-red-600/20"
+                        >
+                          Xác nhận xóa
+                        </button>
+                      </div>
+                    </div>
+                  </motion.div>
+                </div>
+              )}
+            </AnimatePresence>
+          </>
+        );
+      case 'enterprises':
+        if (selectedEnterprise) {
           return (
-            <IndustrialZoneDetail 
-              zone={selectedZoneForDetail}
-              role={listRole}
-              onBack={() => setSelectedZoneForDetail(null)}
-              onEdit={(zone) => {
-                setEditingZoneForForm(zone);
-                setIsFormOpen(true);
-              }}
+            <EnterpriseDetail 
+              enterprise={selectedEnterprise} 
+              onBack={() => setSelectedEnterprise(null)} 
               onViewOnMap={(target) => {
                 if ('ten_kcn' in target) {
                   setSelectedZoneForMap(target as IndustrialZone);
                   setSelectedPlotForMap(null);
                 } else {
                   setSelectedPlotForMap(target as LandPlot);
-                  // Also find the zone for context if needed, but MapView can handle plot directly
                   const zone = zones.find(z => z.id === (target as LandPlot).zoneId);
                   if (zone) setSelectedZoneForMap(zone);
                 }
@@ -144,68 +315,7 @@ const AppContent: React.FC = () => {
             />
           );
         }
-
-        return (
-          <>
-            <IndustrialZonesList 
-              zones={zones} 
-              role={listRole}
-              showDraftsOnly={activeTab === 'drafts'}
-              onViewOnMap={(zone) => {
-                setSelectedZoneForMap(zone);
-                setActiveTab('map');
-              }}
-              onViewDetail={(zone) => {
-                setSelectedZoneForDetail(zone);
-              }}
-              onEdit={(zone) => {
-                setEditingZoneForForm(zone);
-                setIsFormOpen(true);
-              }}
-              onDelete={(zone) => {
-                // Check for sub-data as per BA Note
-                const hasSubData = true; // Mock check
-                if (hasSubData) {
-                  alert(`Không thể xóa KCN đang có dữ liệu thực thể phụ thuộc. Vui lòng chuyển trạng thái các thực thể con trước.`);
-                } else {
-                  if (confirm(`Bạn có chắc chắn muốn xóa KCN ${zone.ten_kcn}?`)) {
-                    setZones(zones.filter(z => z.id !== zone.id));
-                  }
-                }
-              }}
-              onAdd={() => {
-                setEditingZoneForForm(null);
-                setIsFormOpen(true);
-              }}
-            />
-            <AnimatePresence>
-              {isFormOpen && (
-                <IndustrialZoneForm 
-                  zone={editingZoneForForm}
-                  onCancel={() => setIsFormOpen(false)}
-                  onSave={(updatedZone) => {
-                    if (editingZoneForForm) {
-                      setZones(zones.map(z => z.id === updatedZone.id ? updatedZone : z));
-                      if (selectedZoneForDetail?.id === updatedZone.id) {
-                        setSelectedZoneForDetail(updatedZone);
-                      }
-                    } else {
-                      setZones([...zones, updatedZone]);
-                    }
-                    setIsFormOpen(false);
-                    // Mock Audit Log
-                    console.log('Audit Log:', {
-                      user: user?.email,
-                      time: new Date().toISOString(),
-                      action: editingZoneForForm ? 'UPDATE' : 'CREATE',
-                      target: updatedZone.ten_kcn
-                    });
-                  }}
-                />
-              )}
-            </AnimatePresence>
-          </>
-        );
+        return <EnterpriseProjectModule onViewEnterpriseDetail={setSelectedEnterprise} />;
       case 'system_admin':
         return <SystemAdmin />;
       case 'profile':
@@ -229,10 +339,10 @@ const AppContent: React.FC = () => {
 
   return (
     <div className="flex h-screen w-full bg-slate-50 overflow-hidden font-sans">
-      <Sidebar activeTab={activeTab} setActiveTab={setActiveTab} />
+      <Sidebar activeTab={activeTab} setActiveTab={handleTabChange} />
       
       <div className="flex-1 flex flex-col min-w-0 overflow-hidden">
-        <TopBar onNavigate={(tab) => setActiveTab(tab)} />
+        <TopBar onNavigate={handleTabChange} />
         
         <main className="flex-1 overflow-y-auto relative bg-slate-50">
           <AnimatePresence mode="wait">
@@ -250,15 +360,20 @@ const AppContent: React.FC = () => {
         </main>
       </div>
       <DebugTools />
+      <Toaster position="top-right" richColors closeButton />
     </div>
   );
 };
 
 export default function App() {
   return (
-    <AuthProvider>
-      <AppContent />
-    </AuthProvider>
+    <BrowserRouter>
+      <ConfigProvider>
+        <AuthProvider>
+          <AppContent />
+        </AuthProvider>
+      </ConfigProvider>
+    </BrowserRouter>
   );
 }
 

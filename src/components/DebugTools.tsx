@@ -1,15 +1,16 @@
 import React, { useState } from 'react';
 import { useAuth } from '../AuthContext';
-import { Settings, Shield, User, Users, Briefcase, Search, X, ChevronRight } from 'lucide-react';
+import { Settings, Shield, User, Users, Briefcase, Search, X, ChevronRight, Building2 } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 
 const ROLES = [
   { label: 'Super Admin', value: 'Super Admin', icon: Shield, color: 'text-red-600', bg: 'bg-red-50' },
-  { label: 'Admin', value: 'Admin', icon: Settings, color: 'text-blue-600', bg: 'bg-blue-50' },
-  { label: 'Chuyên viên', value: 'Chuyên viên', icon: User, color: 'text-emerald-600', bg: 'bg-emerald-50' },
-  { label: 'Quản lý', value: 'Quản lý', icon: Users, color: 'text-amber-600', bg: 'bg-amber-50' },
-  { label: 'Lãnh đạo ban quản lý', value: 'Lãnh đạo ban quản lý', icon: Briefcase, color: 'text-purple-600', bg: 'bg-purple-50' },
-  { label: 'Thanh tra', value: 'Thanh tra', icon: Search, color: 'text-slate-600', bg: 'bg-slate-50' },
+  { label: 'Ban quản lý KCN/CCN', value: 'Ban quản lý KCN/CCN', icon: Briefcase, color: 'text-blue-600', bg: 'bg-blue-50' },
+  { label: 'Chuyên viên chuyên ngành', value: 'Chuyên viên chuyên ngành', icon: User, color: 'text-emerald-600', bg: 'bg-emerald-50' },
+  { label: 'Chủ đầu tư hạ tầng', value: 'Chủ đầu tư hạ tầng', icon: Building2, color: 'text-amber-600', bg: 'bg-amber-50' },
+  { label: 'Doanh nghiệp thứ cấp', value: 'Doanh nghiệp thứ cấp', icon: Users, color: 'text-indigo-600', bg: 'bg-indigo-50' },
+  { label: 'Thanh tra/kiểm tra', value: 'Thanh tra/kiểm tra', icon: Search, color: 'text-slate-600', bg: 'bg-slate-50' },
+  { label: 'Lãnh đạo', value: 'Lãnh đạo', icon: Settings, color: 'text-purple-600', bg: 'bg-purple-50' },
 ];
 
 export const DebugTools: React.FC = () => {

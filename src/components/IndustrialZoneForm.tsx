@@ -14,6 +14,7 @@ import {
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import { IndustrialZone, UserRole } from '../types';
+import { MOCK_LAND_PLOTS } from '../data/mockData';
 
 interface IndustrialZoneFormProps {
   zone?: IndustrialZone | null;
@@ -81,8 +82,26 @@ export const IndustrialZoneForm: React.FC<IndustrialZoneFormProps> = ({
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => {
     const { name, value, type } = e.target;
-    const val = type === 'number' ? parseFloat(value) : value;
+    const val = type === 'number' ? (parseFloat(value) || 0) : value;
     setFormData(prev => ({ ...prev, [name]: val }));
+  };
+
+  const [showAreaWarning, setShowAreaWarning] = useState(false);
+  const [minRequiredArea, setMinRequiredArea] = useState(0);
+
+  const validateAreaConstraint = () => {
+    if (!zone) return true;
+    
+    // Calculate total area of existing land plots in this zone
+    const childPlots = MOCK_LAND_PLOTS.filter(p => p.zoneId === zone.id);
+    const totalChildArea = childPlots.reduce((sum, p) => sum + p.area_ha, 0);
+    
+    if ((formData.tong_dien_tich_ha || 0) < totalChildArea) {
+      setMinRequiredArea(totalChildArea);
+      setShowAreaWarning(true);
+      return false;
+    }
+    return true;
   };
 
   const handleSubmit = (status: 'draft' | 'active') => {
@@ -91,6 +110,9 @@ export const IndustrialZoneForm: React.FC<IndustrialZoneFormProps> = ({
     const isAreaValid = validateField('tong_dien_tich_ha', formData.tong_dien_tich_ha);
     
     if (!isTenValid || !isAreaValid) return;
+
+    // US 05.03: Area Constraint Violation
+    if (!validateAreaConstraint()) return;
 
     // Check if area changed for published zone
     if (zone && zone.trang_thai !== 'draft' && formData.tong_dien_tich_ha !== zone.tong_dien_tich_ha) {
@@ -190,6 +212,30 @@ export const IndustrialZoneForm: React.FC<IndustrialZoneFormProps> = ({
                   <option value="implementing">Đang triển khai / GPMB</option>
                   <option value="suspended">Tạm ngưng</option>
                   <option value="locked">Bị khóa</option>
+                </select>
+              </FormField>
+              <FormField label="Tỉnh / Thành phố">
+                <select 
+                  name="tinh_thanh"
+                  value={formData.tinh_thanh} 
+                  onChange={handleChange}
+                  className="w-full px-4 py-2 bg-slate-50 border border-slate-200 rounded-lg text-sm focus:ring-2 focus:ring-blue-500 outline-none"
+                >
+                  <option value="Hà Nội">Hà Nội</option>
+                  <option value="TP. Hồ Chí Minh">TP. Hồ Chí Minh</option>
+                  <option value="Hải Phòng">Hải Phòng</option>
+                  <option value="Đà Nẵng">Đà Nẵng</option>
+                  <option value="Cần Thơ">Cần Thơ</option>
+                  <option value="Quảng Ninh">Quảng Ninh</option>
+                  <option value="Bắc Ninh">Bắc Ninh</option>
+                  <option value="Bình Dương">Bình Dương</option>
+                  <option value="Đồng Nai">Đồng Nai</option>
+                  <option value="Long An">Long An</option>
+                  <option value="Bắc Giang">Bắc Giang</option>
+                  <option value="Hải Dương">Hải Dương</option>
+                  <option value="Hưng Yên">Hưng Yên</option>
+                  <option value="Thái Nguyên">Thái Nguyên</option>
+                  <option value="Vĩnh Phúc">Vĩnh Phúc</option>
                 </select>
               </FormField>
               <FormField label="Địa bàn (Huyện/Thị xã)">
@@ -386,6 +432,37 @@ export const IndustrialZoneForm: React.FC<IndustrialZoneFormProps> = ({
                     className="flex-1 px-4 py-3 bg-amber-500 text-white rounded-xl font-bold hover:bg-amber-600 transition-all shadow-lg shadow-amber-500/20"
                   >
                     Xác nhận lưu
+                  </button>
+                </div>
+              </motion.div>
+            </div>
+          )}
+        </AnimatePresence>
+        {/* Area Warning Modal */}
+        <AnimatePresence>
+          {showAreaWarning && (
+            <div className="fixed inset-0 z-[110] flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm">
+              <motion.div
+                initial={{ opacity: 0, scale: 0.95 }}
+                animate={{ opacity: 1, scale: 1 }}
+                exit={{ opacity: 0, scale: 0.95 }}
+                className="bg-white rounded-2xl shadow-2xl max-w-md w-full p-6 space-y-4"
+              >
+                <div className="w-12 h-12 rounded-full bg-amber-100 flex items-center justify-center text-amber-600">
+                  <AlertCircle size={24} />
+                </div>
+                <div>
+                  <h3 className="text-lg font-bold text-slate-900">Xung đột Tổng diện tích</h3>
+                  <p className="text-sm text-slate-600 mt-2">
+                    Tổng diện tích KCN không được nhỏ hơn tổng diện tích các Lô đất hiện có ({minRequiredArea.toFixed(2)} ha). Vui lòng kiểm tra lại số liệu.
+                  </p>
+                </div>
+                <div className="flex justify-end pt-2">
+                  <button
+                    onClick={() => setShowAreaWarning(false)}
+                    className="px-6 py-2 bg-slate-900 text-white rounded-xl font-bold text-sm hover:bg-slate-800 transition-all"
+                  >
+                    Đã hiểu
                   </button>
                 </div>
               </motion.div>

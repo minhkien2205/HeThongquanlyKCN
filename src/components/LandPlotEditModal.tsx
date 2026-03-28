@@ -15,6 +15,8 @@ import {
   ChevronUp
 } from 'lucide-react';
 import { LandPlot, LandPlotStatus, LeaseContract, IndustrialZone } from '../types';
+import { MOCK_LAND_PLOTS } from '../data/mockData';
+import { toast } from 'sonner';
 
 interface LandPlotEditModalProps {
   plot: LandPlot;
@@ -56,10 +58,30 @@ export const LandPlotEditModal: React.FC<LandPlotEditModalProps> = ({ plot, zone
   };
 
   const handleSave = () => {
+    // US 05.04: Concurrency / Race Condition
+    const currentPlotInDB = MOCK_LAND_PLOTS.find(p => p.id === plot.id);
+    if (currentPlotInDB && currentPlotInDB.last_updated !== plot.last_updated) {
+      toast.error('Dữ liệu đã được thay đổi bởi một người dùng khác. Vui lòng đóng Form và Refresh để cập nhật bản mới nhất.');
+      return;
+    }
+
     // Validation
     if (isContractRequired) {
       if (!contract.enterpriseId || !contract.contractNumber || !contract.startDate || !contract.endDate) {
-        alert('Vui lòng nhập đầy đủ thông tin hợp đồng (Doanh nghiệp, Số hợp đồng, Thời hạn).');
+        toast.error('Vui lòng nhập đầy đủ thông tin hợp đồng (Doanh nghiệp, Số hợp đồng, Thời hạn).');
+        return;
+      }
+
+      // US 05.07: Date Validation
+      if (new Date(contract.startDate!) > new Date(contract.endDate!)) {
+        toast.error('Vui lòng kiểm tra lại Thông tin hợp đồng.');
+        return;
+      }
+
+      // US 05.06: Over-leasing
+      const actualArea = Number(contract.actualArea) || plot.area_ha;
+      if (actualArea > plot.area_ha) {
+        toast.error(`Diện tích cho thuê không được vượt quá diện tích tối đa của lô đất (${plot.area_ha} ha).`);
         return;
       }
     }
@@ -81,11 +103,28 @@ export const LandPlotEditModal: React.FC<LandPlotEditModalProps> = ({ plot, zone
         createdAt: contract.createdAt || new Date().toISOString()
       };
 
-      // Check for conflicts (one active contract at a time)
+      // US 05.06: Overlapping Contracts
       if (newContract.status === 'active') {
+        const overlappingContract = updatedLeaseHistory.find(c => {
+          if (c.id === newContract.id || c.status !== 'active') return false;
+          
+          const newStart = new Date(newContract.startDate).getTime();
+          const oldStart = new Date(c.startDate).getTime();
+          const oldEnd = new Date(c.endDate).getTime();
+          
+          // Check if new start date falls within old contract period
+          return newStart >= oldStart && newStart <= oldEnd;
+        });
+
+        if (overlappingContract) {
+          toast.error(`Lô đất đang có Hợp đồng (${overlappingContract.contractNumber}) còn hiệu lực. Vui lòng thanh lý Hợp đồng cũ trước khi tạo mới.`);
+          return;
+        }
+
+        // Check for conflicts (one active contract at a time) - existing logic
         const hasConflict = updatedLeaseHistory.some(c => c.id !== newContract.id && c.status === 'active');
         if (hasConflict) {
-          alert('Lỗi: Một lô đất tại một thời điểm chỉ được phép có tối đa 01 Hợp đồng ở trạng thái "Hiệu lực" (Active).');
+          toast.error('Lỗi: Một lô đất tại một thời điểm chỉ được phép có tối đa 01 Hợp đồng ở trạng thái "Hiệu lực" (Active).');
           return;
         }
       }

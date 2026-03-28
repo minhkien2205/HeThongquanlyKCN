@@ -21,6 +21,8 @@ import { motion } from 'motion/react';
 import { IndustrialZone, UserRole, LandPlot } from '../types';
 import { PieChart, Pie, Cell, ResponsiveContainer, Tooltip, Legend } from 'recharts';
 import { LandPlotTab } from './LandPlotTab';
+import { LeaseContractTab } from './LeaseContractTab';
+import { toast } from 'sonner';
 
 interface IndustrialZoneDetailProps {
   zone: IndustrialZone;
@@ -30,7 +32,7 @@ interface IndustrialZoneDetailProps {
   onViewOnMap: (zone: IndustrialZone | LandPlot) => void;
 }
 
-type TabType = 'overview' | 'plots' | 'enterprises' | 'legal';
+type TabType = 'overview' | 'plots' | 'contracts' | 'enterprises' | 'legal';
 
 export const IndustrialZoneDetail: React.FC<IndustrialZoneDetailProps> = ({ 
   zone: initialZone, 
@@ -46,7 +48,7 @@ export const IndustrialZoneDetail: React.FC<IndustrialZoneDetailProps> = ({
     setZone(prev => ({ ...prev, land_plots: newPlots }));
   };
 
-  const occupancy = ((1 - zone.dien_tich_trong_ha / zone.tong_dien_tich_ha) * 100).toFixed(1);
+  const occupancy = (zone.tong_dien_tich_ha > 0 ? ((1 - (zone.dien_tich_trong_ha || 0) / zone.tong_dien_tich_ha) * 100) : 0).toFixed(1);
 
   const renderOverview = () => (
     <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
@@ -224,7 +226,7 @@ export const IndustrialZoneDetail: React.FC<IndustrialZoneDetailProps> = ({
               <MapPin size={16} />
               Xem trên bản đồ
             </button>
-            {(role === 'admin' || role === 'can_bo') && (
+            {(role === 'admin' || role === 'can_bo') && !zone.is_example && (
               <button 
                 onClick={() => onEdit(zone)}
                 className="flex items-center gap-2 px-4 py-2 bg-white border border-slate-200 rounded-lg text-sm font-bold text-slate-700 hover:bg-slate-50 transition-all shadow-sm"
@@ -233,7 +235,15 @@ export const IndustrialZoneDetail: React.FC<IndustrialZoneDetailProps> = ({
                 Sửa hồ sơ
               </button>
             )}
-            <button className="flex items-center gap-2 px-4 py-2 bg-blue-600 text-white rounded-lg text-sm font-bold hover:bg-blue-700 transition-all shadow-lg shadow-blue-600/20">
+            <button 
+              onClick={() => {
+                toast.success(`Đang khởi tạo báo cáo chi tiết cho KCN ${zone.ten_kcn}...`);
+                setTimeout(() => {
+                  toast.success('Báo cáo đã được tạo thành công! Đang tải xuống...');
+                }, 1500);
+              }}
+              className="flex items-center gap-2 px-4 py-2 bg-blue-600 text-white rounded-lg text-sm font-bold hover:bg-blue-700 transition-all shadow-lg shadow-blue-600/20"
+            >
               <Download size={16} />
               Xuất báo cáo
             </button>
@@ -245,6 +255,7 @@ export const IndustrialZoneDetail: React.FC<IndustrialZoneDetailProps> = ({
       <div className="border-b border-slate-200 flex items-center gap-8">
         <TabButton active={activeTab === 'overview'} onClick={() => setActiveTab('overview')} label="Tổng quan (Dashboard)" />
         <TabButton active={activeTab === 'plots'} onClick={() => setActiveTab('plots')} label="Danh sách Lô đất" />
+        <TabButton active={activeTab === 'contracts'} onClick={() => setActiveTab('contracts')} label="Hợp đồng thuê" />
         <TabButton active={activeTab === 'enterprises'} onClick={() => setActiveTab('enterprises')} label="Doanh nghiệp & Dự án" />
         <TabButton active={activeTab === 'legal'} onClick={() => setActiveTab('legal')} label="Hồ sơ Pháp lý" />
       </div>
@@ -261,6 +272,13 @@ export const IndustrialZoneDetail: React.FC<IndustrialZoneDetailProps> = ({
             onUpdatePlots={handleUpdatePlots}
             onUpdateZone={setZone}
             onViewOnMap={onViewOnMap}
+          />
+        )}
+        {activeTab === 'contracts' && (
+          <LeaseContractTab 
+            plots={zone.land_plots || []}
+            role={role}
+            onUpdatePlots={handleUpdatePlots}
           />
         )}
         {activeTab === 'enterprises' && (
@@ -315,7 +333,13 @@ export const IndustrialZoneDetail: React.FC<IndustrialZoneDetailProps> = ({
                   <h4 className="font-bold text-slate-900 line-clamp-2">{doc.title}</h4>
                   <p className="text-xs text-slate-500">{doc.type} • {doc.issue_date}</p>
                 </div>
-                <button className="mt-6 w-full flex items-center justify-center gap-2 py-2 bg-slate-50 text-slate-700 rounded-lg text-sm font-bold hover:bg-blue-50 hover:text-blue-600 transition-all border border-slate-100">
+                <button 
+                  onClick={() => {
+                    // Mock download action
+                    toast.success(`Đang tải xuống tài liệu: ${doc.title}`);
+                  }}
+                  className="mt-6 w-full flex items-center justify-center gap-2 py-2 bg-slate-50 text-slate-700 rounded-lg text-sm font-bold hover:bg-blue-50 hover:text-blue-600 transition-all border border-slate-100"
+                >
                   <Download size={16} />
                   Tải xuống hồ sơ
                 </button>

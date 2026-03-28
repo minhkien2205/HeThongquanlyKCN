@@ -2,7 +2,7 @@ export interface IndustrialZone {
   id: string;
   ten_kcn: string;
   ma_kcn: string;
-  toa_do: {
+  toa_do?: {
     lat: number;
     lng: number;
   };
@@ -40,6 +40,8 @@ export interface IndustrialZone {
   licenses?: { id: string; enterprise: string; type: string; expiry: string; status: 'valid' | 'expiring' | 'expired' }[];
   field_photos?: { url: string; caption: string; date: string }[];
   land_plots?: LandPlot[];
+  is_example?: boolean;
+  projects?: InvestmentProject[];
   enterprises?: {
     id: string;
     name: string;
@@ -75,12 +77,66 @@ export interface Department {
   personnelIds: string[]; // User IDs
 }
 
+export interface EmailConfig {
+  smtpServer: string;
+  port: number;
+  username: string;
+  password?: string;
+  encryption: 'None' | 'SSL' | 'TLS';
+}
+
+export interface SMSConfig {
+  apiUrl: string;
+  apiKey?: string;
+  brandname: string;
+}
+
+export interface SystemParameters {
+  maxUploadSizeMB: number;
+  allowedFileFormats: string[];
+  sessionTimeoutMinutes: number;
+  maxLoginFailures: number;
+  passwordPolicy: {
+    minLength: number;
+    requireUppercase: boolean;
+    requireNumber: boolean;
+    requireSpecialChar: boolean;
+  };
+}
+
+export interface SLARule {
+  id: string;
+  ticketType: string;
+  commitmentTime: number; // in hours
+  reminderTime: number; // in hours before deadline
+  escalationAction: string;
+  status: 'active' | 'inactive';
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface NotificationTemplate {
+  id: string;
+  name: string;
+  eventGroup: string;
+  channel: 'Email' | 'SMS' | 'Push';
+  subject?: string;
+  content: string;
+  status: 'active' | 'inactive';
+  variables: string[];
+  createdAt: string;
+  updatedAt: string;
+}
+
 export interface SystemConfig {
   appName: string;
   logoUrl: string;
   faviconUrl: string;
   supportEmail: string;
   supportPhone: string;
+  emailConfig?: EmailConfig;
+  smsConfig?: SMSConfig;
+  parameters?: SystemParameters;
 }
 
 export interface TicketG2B {
@@ -178,7 +234,7 @@ export interface LandPlot {
   area_ha: number;
   unit_price?: number; // Đơn giá tham khảo (tỷ VNĐ/ha hoặc tương đương)
   status: LandPlotStatus;
-  boundary: [number, number][];
+  boundary?: [number, number][];
   owner?: string;
   usage_type: string;
   compliance_score?: number;
@@ -230,6 +286,333 @@ export interface LoginLog {
   browser: string;
   time: string;
   status: 'success' | 'failed';
+}
+
+export interface EnterpriseLicense {
+  id: string;
+  type: string;
+  number: string;
+  issueDate: string;
+  expiryDate: string;
+  issuer: string;
+  status: 'valid' | 'expiring' | 'expired';
+  fileUrl?: string;
+}
+
+export interface EnterpriseViolation {
+  id: string;
+  title: string;
+  severity: 'low' | 'medium' | 'high';
+  date: string;
+  status: 'open' | 'closed';
+  content?: string;
+  remediationDate?: string;
+}
+
+export interface Enterprise {
+  id: string;
+  externalId?: string; // For National Business Registration Portal sync
+  name: string;
+  legalRepresentative: string;
+  taxCode: string;
+  industrialZoneId: string;
+  industrialZoneName: string;
+  industry: string;
+  status: 'active' | 'implementing' | 'suspended' | 'locked';
+  capitalType: 'FDI' | 'DDI';
+  nationality: string;
+  landArea: number;
+  activeProjectsCount: number;
+  activeLeaseContractsCount: number;
+  
+  // ERC Details
+  ercNumber: string;
+  ercIssueDate: string;
+  ercIssuer: string;
+  
+  // Capital
+  registeredCapitalVND: number;
+  registeredCapitalUSD: number;
+  
+  // Personnel
+  laborVN: number;
+  laborForeign: number;
+  
+  // Additional Info
+  type: string; // Loại hình doanh nghiệp
+  position: string; // Chức vụ người đại diện
+  
+  // Contact
+  headquarters: string;
+  email: string;
+  website?: string;
+  hotline: string;
+  
+  // Compliance & Stats
+  lateReportsCount: number;
+  openTicketsCount: number;
+  licenses: EnterpriseLicense[];
+  violations: EnterpriseViolation[];
+  
+  createdAt: string;
+  updatedAt: string;
+}
+
+export type ProjectStatus = 
+  | 'contact'      // Bước 1 - Tiếp xúc (Màu Xám)
+  | 'survey'       // Bước 2 - Khảo sát (Màu Xanh lơ)
+  | 'proposal'     // Bước 3 - Đề xuất thuê đất (Màu Vàng)
+  | 'irc_granted'  // Bước 4 - Cấp IRC (Màu Xanh dương)
+  | 'construction' // Bước 5 - Cấp phép xây dựng (Màu Cam)
+  | 'operation'    // Bước 6 - Đưa vào hoạt động thương mại (Màu Xanh lá cây)
+  | 'suspended'    // Tạm ngưng
+  | 'terminated';  // Chấm dứt
+
+export interface ProjectDisbursement {
+  id: string;
+  date: string;
+  period: string; // e.g., "Q1/2024", "6 tháng đầu năm 2024"
+  amountVND: number;
+  amountUSD: number;
+  note: string;
+  reportFileUrl?: string;
+  status: 'submitted' | 'locked' | 'violation';
+  isSigned: boolean;
+  signedAt?: string;
+  signedBy?: string;
+}
+
+export interface ProjectLaborReport {
+  id: string;
+  date: string;
+  period: string;
+  totalLabor: number;
+  laborVN: number;
+  laborForeign: number;
+  laborFemale: number;
+  note: string;
+  reportFileUrl?: string;
+  status: 'submitted' | 'locked' | 'violation';
+  isSigned: boolean;
+  signedAt?: string;
+  signedBy?: string;
+}
+
+export interface ProjectFieldPhoto {
+  id: string;
+  url: string;
+  caption: string;
+  date: string;
+  source: 'mobile' | 'uav';
+  coordinates?: { lat: number; lng: number };
+}
+
+export interface ProjectMilestone {
+  id: string;
+  title: string;
+  date: string;
+  status: 'completed' | 'pending';
+  desc: string;
+}
+
+export interface InvestmentProject {
+  id: string;
+  name: string;
+  code: string; // Mã số Dự án / Mã IRC
+  investorId: string;
+  investorName: string;
+  enterpriseId?: string; // ID của doanh nghiệp chủ quản
+  enterpriseName?: string;
+  
+  // Legal Info
+  ircNumber?: string;
+  ircIssueDate?: string;
+  ircRevision?: number;
+  issuingAuthority?: string;
+  objective?: string;
+  capacity?: string;
+  landAreaHa: number;
+  industrialZoneId: string;
+  industrialZoneName: string;
+  landPlotCode: string;
+  
+  // Capital & Disbursement
+  totalInvestmentVND: number; // Tỷ VNĐ
+  totalInvestmentUSD: number; // Triệu USD
+  implementedCapitalVND?: number;
+  implementedCapitalUSD?: number;
+  disbursementHistory?: ProjectDisbursement[];
+  
+  // Labor
+  laborVN_Registered?: number;
+  laborForeign_Registered?: number;
+  laborVN_Actual?: number;
+  laborForeign_Actual?: number;
+  laborReports?: ProjectLaborReport[];
+  
+  // Field & Legal
+  fieldPhotos?: ProjectFieldPhoto[];
+  legalDocuments?: {
+    id: string;
+    title: string;
+    type: string;
+    issueDate: string;
+    fileUrl: string;
+    status: 'valid' | 'expired';
+  }[];
+
+  milestones?: ProjectMilestone[];
+
+  status: ProjectStatus;
+  isArchived?: boolean;
+  revisionReason?: string;
+  adjustmentDate?: string;
+  initialIrcIssueDate?: string;
+  landPlotIds?: string[]; // Multiple plots
+  
+  createdAt: string;
+  updatedAt: string;
+  description?: string;
+}
+
+export interface LegalRecord {
+  id: string;
+  enterpriseId: string;
+  enterpriseName: string;
+  industrialZoneId: string;
+  industrialZoneName: string;
+  type: string; // e.g., "PCCC", "GPXD", "IRC", "ĐTM"
+  typeName: string; // e.g., "Phòng cháy chữa cháy"
+  number: string;
+  issueDate?: string;
+  expiryDate?: string;
+  status: 'valid' | 'expiring' | 'expired' | 'missing';
+  fileUrl?: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface ComplianceRecord {
+  id: string;
+  recordCode: string; // Mã hồ sơ
+  enterpriseId: string;
+  enterpriseName: string;
+  industrialZoneId: string;
+  industrialZoneName: string;
+  reportType: 'environment' | 'labor' | 'fire_safety' | 'investment' | 'violation';
+  reportName: string;
+  period?: string; // e.g., "Q1/2024", "6 tháng đầu năm 2024"
+  submissionDate?: string;
+  deadline?: string;
+  remediationDeadline?: string;
+  status: 'submitted' | 'pending' | 'overdue' | 'rejected' | 'remedied' | 'closed';
+  severity?: 'low' | 'medium' | 'high';
+  content?: string;
+  fileUrl?: string; // Original report file
+  reportScanUrl?: string; // Scan of the signed report
+  evidencePhotos?: string[]; // Site photos
+  history?: ComplianceHistoryItem[];
+  notes?: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface ComplianceHistoryItem {
+  id: string;
+  timestamp: string;
+  action: string;
+  userName: string;
+  userRole: string;
+  content: string;
+  attachments?: { id: string; name: string; url: string; type: 'image' | 'pdf' | 'other' }[];
+  type: 'update' | 'status_change' | 'alert' | 'remediation';
+}
+
+export interface FileVersion {
+  id: string;
+  version: string;
+  fileName: string;
+  fileUrl: string;
+  fileSize: string;
+  uploader: string;
+  createdAt: string;
+  comment?: string;
+}
+
+export interface OCRRecord {
+  id: string;
+  recordCode: string;
+  recordName: string;
+  fileName: string;
+  fileFormat: string;
+  fileSize: string;
+  uploader: string;
+  version: string;
+  versionHistory?: FileVersion[];
+  isLocked?: boolean;
+  lockedBy?: string;
+  lockedAt?: string;
+  isDeleted?: boolean;
+  deletedAt?: string;
+  deletedBy?: string;
+  originalPath?: string;
+  retentionDays?: number;
+  type: string;
+  folderId: string;
+  linkedObject: {
+    id: string;
+    name: string;
+    type: 'ENTERPRISE' | 'INFRASTRUCTURE';
+  };
+  documentNumber: string;
+  expiryDate: string;
+  status: 'Hợp lệ' | 'Sắp hết hạn' | 'Hết hạn';
+  ocrResult: 'Thành công' | 'Cần kiểm tra' | 'Chờ xử lý';
+  fileUrl?: string;
+  tags?: string[];
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface FolderPermission {
+  id: string;
+  targetId: string; // User ID, Role ID, or Department ID
+  targetName: string;
+  targetType: 'USER' | 'ROLE' | 'DEPARTMENT';
+  level: 'VIEWER' | 'EDITOR' | 'MANAGER';
+}
+
+export interface Folder {
+  id: string;
+  name: string;
+  parentId: string | null;
+  path: string; // e.g., "/root/kcn-vsip"
+  isInheriting: boolean;
+  isWatermarkEnabled: boolean;
+  isDeleted?: boolean;
+  deletedAt?: string;
+  deletedBy?: string;
+  originalPath?: string;
+  retentionDays?: number;
+  permissions: FolderPermission[];
+  createdAt: string;
+  updatedAt: string;
+  childFolderIds: string[];
+  fileIds: string[];
+}
+
+export interface AuditLog {
+  id: string;
+  userId: string;
+  userName: string;
+  action: string;
+  details: string;
+  timestamp: string;
+  module: string;
+  recordId: string;
+  ipAddress?: string;
+  fileIds?: string[];
+  priority?: 'LOW' | 'MEDIUM' | 'HIGH';
 }
 
 export type AuthStatus = 'unauthenticated' | 'authenticated';

@@ -65,7 +65,7 @@ export const Dashboard: React.FC = () => {
       {/* Header */}
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-2xl font-bold text-slate-900">Dashboard Điều hành</h1>
+          <h1 className="text-[26px] font-bold text-slate-900 font-verdana">Dashboard Điều hành</h1>
           <p className="text-slate-500 text-sm mt-1">Tổng quan tình hình hoạt động các KCN/CCN toàn tỉnh</p>
         </div>
         <div className="flex gap-3">

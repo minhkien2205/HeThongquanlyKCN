@@ -1,6 +1,11 @@
 @import "tailwindcss";
 @import "leaflet/dist/leaflet.css";
 
+@theme {
+  --font-georgia: "Georgia", serif;
+  --font-verdana: "Verdana", sans-serif;
+}
+
 @layer base {
   .custom-scrollbar::-webkit-scrollbar {
     width: 4px;

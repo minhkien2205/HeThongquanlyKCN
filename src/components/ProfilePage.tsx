@@ -105,7 +105,7 @@ export const ProfilePage: React.FC = () => {
   return (
     <div className="p-8 max-w-4xl mx-auto">
       <div className="mb-8">
-        <h1 className="text-3xl font-black text-slate-900 tracking-tighter font-serif italic">Hồ sơ cá nhân</h1>
+        <h1 className="text-[26px] font-black text-slate-900 tracking-tighter font-verdana italic">Hồ sơ cá nhân</h1>
         <p className="text-slate-500 font-medium">Quản lý thông tin cá nhân và bảo mật tài khoản của bạn</p>
       </div>
 

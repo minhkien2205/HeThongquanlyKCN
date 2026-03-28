@@ -45,6 +45,7 @@ export const IndustrialZonesList: React.FC<IndustrialZonesListProps> = ({
 }) => {
   const [searchTerm, setSearchTerm] = useState('');
   const debouncedSearch = useDebounce(searchTerm, 300);
+  const [filterProvince, setFilterProvince] = useState<string>('all');
   const [filterDistrict, setFilterDistrict] = useState<string>('all');
   const [filterStatus, setFilterStatus] = useState<string>('all');
   const [currentPage, setCurrentPage] = useState(1);
@@ -60,11 +61,26 @@ export const IndustrialZonesList: React.FC<IndustrialZonesListProps> = ({
     };
   }, [zones]);
 
+  // Provinces for filter
+  const provinces = useMemo(() => {
+    const fromData = Array.from(new Set(zones.map(z => z.tinh_thanh).filter(Boolean)));
+    const commonProvinces = [
+      'Hà Nội', 'TP. Hồ Chí Minh', 'Hải Phòng', 'Đà Nẵng', 'Cần Thơ', 
+      'Quảng Ninh', 'Bắc Ninh', 'Bình Dương', 'Đồng Nai', 'Long An',
+      'Bắc Giang', 'Hải Dương', 'Hưng Yên', 'Thái Nguyên', 'Vĩnh Phúc'
+    ];
+    const combined = Array.from(new Set([...fromData, ...commonProvinces])) as string[];
+    return combined.sort((a, b) => a.localeCompare(b, 'vi'));
+  }, [zones]);
+
   // Districts for filter
   const districts = useMemo(() => {
-    const unique = Array.from(new Set(zones.map(z => z.huyen_thi_xa)));
+    const filteredByProvince = filterProvince === 'all' 
+      ? zones 
+      : zones.filter(z => z.tinh_thanh === filterProvince);
+    const unique = Array.from(new Set(filteredByProvince.map(z => z.huyen_thi_xa).filter(Boolean)));
     return unique.sort();
-  }, [zones]);
+  }, [zones, filterProvince]);
 
   // Filtering
   const filteredZones = useMemo(() => {
@@ -77,11 +93,12 @@ export const IndustrialZonesList: React.FC<IndustrialZonesListProps> = ({
 
       const matchesSearch = z.ten_kcn.toLowerCase().includes(debouncedSearch.toLowerCase()) ||
                            z.ma_kcn.toLowerCase().includes(debouncedSearch.toLowerCase());
+      const matchesProvince = filterProvince === 'all' || z.tinh_thanh === filterProvince;
       const matchesDistrict = filterDistrict === 'all' || z.huyen_thi_xa === filterDistrict;
       const matchesStatus = filterStatus === 'all' || z.trang_thai === filterStatus;
-      return matchesSearch && matchesDistrict && matchesStatus;
+      return matchesSearch && matchesProvince && matchesDistrict && matchesStatus;
     });
-  }, [zones, debouncedSearch, filterDistrict, filterStatus]);
+  }, [zones, debouncedSearch, filterProvince, filterDistrict, filterStatus]);
 
   // Pagination
   const totalPages = Math.ceil(filteredZones.length / itemsPerPage);
@@ -166,6 +183,20 @@ export const IndustrialZonesList: React.FC<IndustrialZonesListProps> = ({
         </div>
         <div className="flex flex-wrap gap-3">
           <div className="flex items-center gap-2 px-3 py-2 bg-slate-50 rounded-xl border border-slate-100">
+            <MapPin size={16} className="text-slate-400" />
+            <select 
+              value={filterProvince}
+              onChange={(e) => {
+                setFilterProvince(e.target.value);
+                setFilterDistrict('all'); // Reset district when province changes
+              }}
+              className="bg-transparent border-none text-sm font-bold text-slate-700 focus:ring-0 cursor-pointer"
+            >
+              <option value="all">Tất cả tỉnh thành</option>
+              {provinces.map(p => <option key={p} value={p}>{p}</option>)}
+            </select>
+          </div>
+          <div className="flex items-center gap-2 px-3 py-2 bg-slate-50 rounded-xl border border-slate-100">
             <Filter size={16} className="text-slate-400" />
             <select 
               value={filterDistrict}
@@ -212,7 +243,7 @@ export const IndustrialZonesList: React.FC<IndustrialZonesListProps> = ({
                 {paginatedZones.length > 0 ? (
                   paginatedZones.map((zone) => {
                     const statusInfo = getStatusInfo(zone.trang_thai);
-                    const occupancy = ((1 - zone.dien_tich_trong_ha / zone.tong_dien_tich_ha) * 100).toFixed(1);
+                    const occupancy = (zone.tong_dien_tich_ha > 0 ? ((1 - zone.dien_tich_trong_ha / zone.tong_dien_tich_ha) * 100) : 0).toFixed(1);
                     
                     return (
                       <motion.tr 
@@ -294,7 +325,7 @@ export const IndustrialZonesList: React.FC<IndustrialZonesListProps> = ({
                             >
                               <MapPin size={18} />
                             </button>
-                            {(role === 'can_bo' || role === 'admin') && (
+                            {(role === 'can_bo' || role === 'admin') && !zone.is_example && (
                               <>
                                 <button 
                                   onClick={() => onEdit(zone)}

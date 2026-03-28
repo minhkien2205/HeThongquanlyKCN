@@ -15,6 +15,7 @@ import {
   Settings 
 } from 'lucide-react';
 import { ActiveTab } from '../types';
+import { useAuth } from '../AuthContext';
 
 interface SidebarProps {
   activeTab: ActiveTab;
@@ -39,6 +40,23 @@ const MENU_ITEMS = [
 ];
 
 export const Sidebar: React.FC<SidebarProps> = ({ activeTab, setActiveTab }) => {
+  const { user, roles } = useAuth();
+
+  const filteredMenuItems = React.useMemo(() => {
+    if (!user || !roles) return MENU_ITEMS.filter(item => item.id !== 'drafts');
+
+    const userRole = roles.find(r => r.name === user.role);
+    if (!userRole) return MENU_ITEMS.filter(item => item.id !== 'drafts');
+
+    return MENU_ITEMS.filter(item => {
+      if (item.id === 'drafts') return false;
+      if (item.id === 'profile' || item.id === 'settings') return true; // Always visible
+
+      const permission = userRole.permissions.find(p => p.module === item.id);
+      return permission?.actions.view;
+    });
+  }, [user, roles]);
+
   return (
     <div className="w-64 h-full bg-[#0F172A] text-slate-300 flex flex-col shrink-0">
       <div className="p-6 flex items-center gap-3">
@@ -49,7 +67,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ activeTab, setActiveTab }) => 
       </div>
 
       <nav className="flex-1 overflow-y-auto px-3 space-y-1 custom-scrollbar">
-        {MENU_ITEMS.filter(item => item.id !== 'drafts').map((item) => {
+        {filteredMenuItems.map((item) => {
           const Icon = item.icon;
           const isActive = activeTab === item.id;
           return (

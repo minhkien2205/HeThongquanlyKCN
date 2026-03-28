@@ -1,4 +1,1223 @@
-import { IndustrialZone, TicketG2B, EnvAlert, User, Role, MasterDataCategory, MasterDataItem, SystemConfig, GISLayerPoint, LandPlot } from '../types';
+import { IndustrialZone, TicketG2B, EnvAlert, User, Role, MasterDataCategory, MasterDataItem, SystemConfig, GISLayerPoint, LandPlot, Enterprise, InvestmentProject, AuditLog, SLARule, NotificationTemplate, LegalRecord, ComplianceRecord, OCRRecord, Folder } from '../types';
+
+export const MOCK_LEGAL_RECORDS: LegalRecord[] = [
+  {
+    id: 'lr1',
+    enterpriseId: 'e1',
+    enterpriseName: 'Công ty TNHH Samsung Electronics Việt Nam',
+    industrialZoneId: '1',
+    industrialZoneName: 'KCN DEEP C Quảng Ninh',
+    type: 'PCCC',
+    typeName: 'Phòng cháy chữa cháy',
+    number: 'PCCC-2023-001',
+    issueDate: '2023-01-01',
+    expiryDate: '2026-04-01',
+    status: 'expiring',
+    fileUrl: 'https://example.com/pccc.pdf',
+    createdAt: '2023-01-01',
+    updatedAt: '2023-01-01'
+  },
+  {
+    id: 'lr2',
+    enterpriseId: 'e1',
+    enterpriseName: 'Công ty TNHH Samsung Electronics Việt Nam',
+    industrialZoneId: '1',
+    industrialZoneName: 'KCN DEEP C Quảng Ninh',
+    type: 'ĐTM',
+    typeName: 'Đánh giá tác động môi trường',
+    number: 'MT-2022-045',
+    issueDate: '2022-05-10',
+    expiryDate: '2027-05-10',
+    status: 'valid',
+    fileUrl: 'https://example.com/dtm.pdf',
+    createdAt: '2022-05-10',
+    updatedAt: '2022-05-10'
+  },
+  {
+    id: 'lr3',
+    enterpriseId: 'e2',
+    enterpriseName: 'Tập đoàn Khoa học Kỹ thuật Hồng Hải (Foxconn)',
+    industrialZoneId: '1',
+    industrialZoneName: 'KCN DEEP C Quảng Ninh',
+    type: 'GPXD',
+    typeName: 'Giấy phép Xây dựng',
+    number: 'GPXD-QN-2024-088',
+    issueDate: '2024-01-15',
+    expiryDate: '2025-01-15',
+    status: 'expired',
+    fileUrl: 'https://example.com/gpxd.pdf',
+    createdAt: '2024-01-15',
+    updatedAt: '2024-01-15'
+  },
+  {
+    id: 'lr4',
+    enterpriseId: 'e3',
+    enterpriseName: 'Công ty TNHH Pegatron Việt Nam',
+    industrialZoneId: '1',
+    industrialZoneName: 'KCN DEEP C Quảng Ninh',
+    type: 'IRC',
+    typeName: 'Giấy chứng nhận đăng ký đầu tư',
+    number: 'IRC-2020-Pegatron',
+    issueDate: '2020-03-15',
+    expiryDate: '2070-03-15',
+    status: 'valid',
+    fileUrl: 'https://example.com/irc.pdf',
+    createdAt: '2020-03-15',
+    updatedAt: '2020-03-15'
+  },
+  {
+    id: 'lr5',
+    enterpriseId: 'e2',
+    enterpriseName: 'Tập đoàn Khoa học Kỹ thuật Hồng Hải (Foxconn)',
+    industrialZoneId: '1',
+    industrialZoneName: 'KCN DEEP C Quảng Ninh',
+    type: 'PCCC',
+    typeName: 'Phòng cháy chữa cháy',
+    number: '',
+    status: 'missing',
+    createdAt: '2024-01-01',
+    updatedAt: '2024-01-01'
+  }
+];
+
+export const MOCK_COMPLIANCE_RECORDS: ComplianceRecord[] = [
+  {
+    id: 'cr1',
+    recordCode: 'HS-2024-001',
+    enterpriseId: 'e1',
+    enterpriseName: 'Công ty TNHH Samsung Electronics Việt Nam',
+    industrialZoneId: '1',
+    industrialZoneName: 'KCN DEEP C Quảng Ninh',
+    reportType: 'environment',
+    reportName: 'Báo cáo quan trắc môi trường định kỳ',
+    period: 'Quý 1/2024',
+    submissionDate: '2024-03-15',
+    deadline: '2024-03-31',
+    status: 'submitted',
+    fileUrl: 'https://example.com/report1.pdf',
+    createdAt: '2024-03-15T00:00:00Z',
+    updatedAt: '2024-03-15T00:00:00Z'
+  },
+  {
+    id: 'cr2',
+    recordCode: 'HS-2024-002',
+    enterpriseId: 'e2',
+    enterpriseName: 'Tập đoàn Khoa học Kỹ thuật Hồng Hải (Foxconn)',
+    industrialZoneId: '1',
+    industrialZoneName: 'KCN DEEP C Quảng Ninh',
+    reportType: 'labor',
+    reportName: 'Báo cáo tình hình sử dụng lao động',
+    period: '6 tháng đầu năm 2024',
+    deadline: '2024-07-05',
+    status: 'pending',
+    createdAt: '2024-01-01T00:00:00Z',
+    updatedAt: '2024-01-01T00:00:00Z'
+  },
+  {
+    id: 'cr3',
+    recordCode: 'HS-2024-003',
+    enterpriseId: 'e3',
+    enterpriseName: 'Công ty TNHH Pegatron Việt Nam',
+    industrialZoneId: '1',
+    industrialZoneName: 'KCN DEEP C Quảng Ninh',
+    reportType: 'fire_safety',
+    reportName: 'Báo cáo tự kiểm tra PCCC',
+    period: 'Tháng 03/2024',
+    deadline: '2024-03-10',
+    status: 'overdue',
+    notes: 'Doanh nghiệp chưa nộp báo cáo đúng hạn, đã gửi nhắc nhở lần 1.',
+    createdAt: '2024-03-01T00:00:00Z',
+    updatedAt: '2024-03-10T00:00:00Z'
+  },
+  {
+    id: 'cr4',
+    recordCode: 'HS-2024-004',
+    enterpriseId: 'e1',
+    enterpriseName: 'Công ty TNHH Samsung Electronics Việt Nam',
+    industrialZoneId: '1',
+    industrialZoneName: 'KCN DEEP C Quảng Ninh',
+    reportType: 'investment',
+    reportName: 'Báo cáo tình hình thực hiện dự án đầu tư',
+    period: 'Năm 2023',
+    submissionDate: '2024-01-20',
+    deadline: '2024-01-31',
+    status: 'rejected',
+    notes: 'Thiếu số liệu giải ngân chi tiết, yêu cầu bổ sung.',
+    fileUrl: 'https://example.com/report4.pdf',
+    createdAt: '2024-01-20T00:00:00Z',
+    updatedAt: '2024-01-25T00:00:00Z'
+  },
+  {
+    id: 'cr5',
+    recordCode: 'HS-2026-005',
+    enterpriseId: 'e2',
+    enterpriseName: 'Tập đoàn Khoa học Kỹ thuật Hồng Hải (Foxconn)',
+    industrialZoneId: '1',
+    industrialZoneName: 'KCN DEEP C Quảng Ninh',
+    reportType: 'violation',
+    reportName: 'Vi phạm xả thải vượt quy chuẩn',
+    content: 'Hệ thống xử lý nước thải vận hành không đúng quy trình, chỉ số COD vượt 1.5 lần.',
+    remediationDeadline: '2026-04-15',
+    status: 'pending',
+    severity: 'high',
+    reportScanUrl: 'https://example.com/scan_cr5.pdf',
+    evidencePhotos: [
+      'https://picsum.photos/seed/violation1/800/600',
+      'https://picsum.photos/seed/violation2/800/600',
+      'https://picsum.photos/seed/violation3/800/600'
+    ],
+    history: [
+      {
+        id: 'h1',
+        timestamp: '2026-03-20T08:00:00Z',
+        action: 'Lập biên bản vi phạm',
+        userName: 'Nguyễn Văn Thanh',
+        userRole: 'Thanh tra/kiểm tra',
+        content: 'Phát hiện vi phạm xả thải tại hố ga số 4. Đã lập biên bản tại hiện trường.',
+        type: 'status_change'
+      }
+    ],
+    createdAt: '2026-03-20T08:00:00Z',
+    updatedAt: '2026-03-20T08:00:00Z'
+  },
+  {
+    id: 'cr6',
+    recordCode: 'HS-2026-006',
+    enterpriseId: 'e3',
+    enterpriseName: 'Công ty TNHH Pegatron Việt Nam',
+    industrialZoneId: '1',
+    industrialZoneName: 'KCN DEEP C Quảng Ninh',
+    reportType: 'violation',
+    reportName: 'Thiếu thiết bị PCCC tại xưởng B',
+    content: 'Kiểm tra đột xuất phát hiện thiếu 05 bình chữa cháy tại khu vực kho thành phẩm.',
+    remediationDeadline: '2026-03-30',
+    status: 'remedied',
+    severity: 'medium',
+    reportScanUrl: 'https://example.com/scan_cr6.pdf',
+    evidencePhotos: [
+      'https://picsum.photos/seed/fire1/800/600',
+      'https://picsum.photos/seed/fire2/800/600'
+    ],
+    history: [
+      {
+        id: 'h2',
+        timestamp: '2026-03-10T09:00:00Z',
+        action: 'Lập biên bản vi phạm',
+        userName: 'Trần Thị Hỏa',
+        userRole: 'Thanh tra/kiểm tra',
+        content: 'Thiếu thiết bị PCCC theo quy định tại xưởng B.',
+        type: 'status_change'
+      },
+      {
+        id: 'h3',
+        timestamp: '2026-03-25T14:00:00Z',
+        action: 'Cập nhật minh chứng khắc phục',
+        userName: 'Đại diện Doanh nghiệp',
+        userRole: 'Doanh nghiệp',
+        content: 'Đã bổ sung đủ 05 bình chữa cháy mới tại kho thành phẩm.',
+        attachments: [
+          { id: 'att1', name: 'bien_lai_mua_binh.pdf', url: '#', type: 'pdf' },
+          { id: 'att2', name: 'anh_lap_dat.jpg', url: 'https://picsum.photos/seed/fire_fix/800/600', type: 'image' }
+        ],
+        type: 'remediation'
+      }
+    ],
+    createdAt: '2026-03-10T09:00:00Z',
+    updatedAt: '2026-03-25T14:00:00Z'
+  }
+];
+
+export const MOCK_OCR_RECORDS: OCRRecord[] = [
+  {
+    id: 'ocr1',
+    recordCode: 'IRC-2024-001',
+    recordName: 'Giấy chứng nhận đăng ký đầu tư',
+    fileName: 'Giay_chung_nhan_dau_tu_Samsung.pdf',
+    fileFormat: 'PDF',
+    fileSize: '2.4 MB',
+    uploader: 'Nguyễn Văn A',
+    version: 'v1.0',
+    type: 'IRC',
+    folderId: 'f105',
+    linkedObject: {
+      id: 'e1',
+      name: 'Samsung Electronics Việt Nam',
+      type: 'ENTERPRISE'
+    },
+    documentNumber: '1234567890',
+    expiryDate: '15/1/2074',
+    status: 'Hợp lệ',
+    ocrResult: 'Thành công',
+    createdAt: '2024-01-15T08:00:00Z',
+    updatedAt: '2024-01-15T08:30:00Z'
+  },
+  {
+    id: 'ocr2',
+    recordCode: 'ERC-2024-002',
+    recordName: 'Giấy chứng nhận đăng ký doanh nghiệp',
+    fileName: 'Giay_phep_kinh_doanh_Samsung.jpg',
+    fileFormat: 'JPG',
+    fileSize: '1.2 MB',
+    uploader: 'Trần Thị B',
+    version: 'v1.1',
+    type: 'ERC',
+    folderId: 'f105',
+    linkedObject: {
+      id: 'e1',
+      name: 'Samsung Electronics Việt Nam',
+      type: 'ENTERPRISE'
+    },
+    documentNumber: '0987654321',
+    expiryDate: 'N/A',
+    status: 'Hợp lệ',
+    ocrResult: 'Cần kiểm tra',
+    createdAt: '2024-02-10T09:00:00Z',
+    updatedAt: '2024-02-10T09:45:00Z'
+  },
+  {
+    id: 'ocr3',
+    recordCode: 'PCCC-2024-003',
+    recordName: 'Văn bản nghiệm thu PCCC',
+    fileName: 'Nghiem_thu_PCCC_Foxconn.pdf',
+    fileFormat: 'PDF',
+    fileSize: '3.8 MB',
+    uploader: 'Lê Văn C',
+    version: 'v1.0',
+    type: 'PCCC_NghiemThu',
+    folderId: 'f108',
+    linkedObject: {
+      id: 'e2',
+      name: 'Foxconn (Hồng Hải)',
+      type: 'ENTERPRISE'
+    },
+    documentNumber: '55/NT-PCCC',
+    expiryDate: '1/2/2025',
+    status: 'Sắp hết hạn',
+    ocrResult: 'Thành công',
+    createdAt: '2024-03-01T10:00:00Z',
+    updatedAt: '2024-03-01T10:20:00Z'
+  },
+  {
+    id: 'ocr4',
+    recordCode: 'GPXD-2024-004',
+    recordName: 'Giấy phép xây dựng - Nhà máy Pegatron',
+    fileName: 'Giay_phep_xay_dung_Pegatron.pdf',
+    fileFormat: 'PDF',
+    fileSize: '5.1 MB',
+    uploader: 'Nguyễn Văn A',
+    version: 'v2.0',
+    type: 'GPXD',
+    folderId: 'f3',
+    linkedObject: {
+      id: 'e3',
+      name: 'Pegatron Vietnam',
+      type: 'ENTERPRISE'
+    },
+    documentNumber: '88/GPXD',
+    expiryDate: '10/5/2022',
+    status: 'Hết hạn',
+    ocrResult: 'Thành công',
+    createdAt: '2022-05-10T14:00:00Z',
+    updatedAt: '2022-05-10T14:30:00Z'
+  },
+  {
+    id: 'ocr5',
+    recordCode: 'DTM-2024-005',
+    recordName: 'Báo cáo đánh giá tác động môi trường',
+    fileName: 'Bao_cao_DTM_Samsung_Q1.pdf',
+    fileFormat: 'PDF',
+    fileSize: '12.5 MB',
+    uploader: 'Nguyễn Văn A',
+    version: 'v1.0',
+    type: 'DTM',
+    folderId: 'f105',
+    linkedObject: {
+      id: 'e1',
+      name: 'Samsung Electronics Việt Nam',
+      type: 'ENTERPRISE'
+    },
+    documentNumber: '123/BC-DTM',
+    expiryDate: '15/1/2029',
+    status: 'Hợp lệ',
+    ocrResult: 'Thành công',
+    createdAt: '2024-03-20T09:00:00Z',
+    updatedAt: '2024-03-20T09:30:00Z'
+  },
+  {
+    id: 'ocr6',
+    recordCode: 'XT-2024-006',
+    recordName: 'Giấy phép xả thải vào nguồn nước',
+    fileName: 'Giay_phep_xa_thai_Foxconn.pdf',
+    fileFormat: 'PDF',
+    fileSize: '4.2 MB',
+    uploader: 'Trần Thị B',
+    version: 'v1.2',
+    type: 'WaterLicense',
+    folderId: 'f108',
+    linkedObject: {
+      id: 'e2',
+      name: 'Foxconn (Hồng Hải)',
+      type: 'ENTERPRISE'
+    },
+    documentNumber: '456/GP-XT',
+    expiryDate: '20/12/2026',
+    status: 'Hợp lệ',
+    ocrResult: 'Thành công',
+    createdAt: '2024-03-21T10:00:00Z',
+    updatedAt: '2024-03-21T10:45:00Z'
+  },
+  {
+    id: 'ocr7',
+    recordCode: 'LD-2024-007',
+    recordName: 'Hợp đồng thuê đất - Lô A1-2',
+    fileName: 'Hop_dong_thue_dat_Pegatron.pdf',
+    fileFormat: 'PDF',
+    fileSize: '8.7 MB',
+    uploader: 'Lê Văn C',
+    version: 'v1.0',
+    type: 'LandLease',
+    folderId: 'f3',
+    linkedObject: {
+      id: 'e3',
+      name: 'Pegatron Vietnam',
+      type: 'ENTERPRISE'
+    },
+    documentNumber: 'HĐ-01/2024/VSIP',
+    expiryDate: '15/3/2074',
+    status: 'Hợp lệ',
+    ocrResult: 'Thành công',
+    createdAt: '2024-03-22T11:00:00Z',
+    updatedAt: '2024-03-22T11:30:00Z'
+  },
+  {
+    id: 'ocr8',
+    recordCode: 'BC-2024-008',
+    recordName: 'Báo cáo tài chính kiểm toán 2023',
+    fileName: 'BCTC_2023_Samsung_Signed.pdf',
+    fileFormat: 'PDF',
+    fileSize: '15.2 MB',
+    uploader: 'Nguyễn Văn A',
+    version: 'v1.0',
+    type: 'FinancialReport',
+    folderId: 'f106',
+    linkedObject: {
+      id: 'e1',
+      name: 'Samsung Electronics Việt Nam',
+      type: 'ENTERPRISE'
+    },
+    documentNumber: 'BC-2023/SEV',
+    expiryDate: 'N/A',
+    status: 'Hợp lệ',
+    ocrResult: 'Thành công',
+    createdAt: '2024-03-23T14:00:00Z',
+    updatedAt: '2024-03-23T15:00:00Z'
+  },
+  {
+    id: 'ocr9',
+    recordCode: 'PCCC-2024-009',
+    recordName: 'Giấy chứng nhận thẩm duyệt thiết kế PCCC',
+    fileName: 'Tham_duyet_PCCC_Foxconn_Xuong_C.pdf',
+    fileFormat: 'PDF',
+    fileSize: '6.4 MB',
+    uploader: 'Trần Thị B',
+    version: 'v1.0',
+    type: 'PCCC_Design',
+    folderId: 'f108',
+    linkedObject: {
+      id: 'e2',
+      name: 'Foxconn (Hồng Hải)',
+      type: 'ENTERPRISE'
+    },
+    documentNumber: '789/TD-PCCC',
+    expiryDate: 'N/A',
+    status: 'Hợp lệ',
+    ocrResult: 'Cần kiểm tra',
+    createdAt: '2024-03-24T16:00:00Z',
+    updatedAt: '2024-03-24T16:30:00Z'
+  },
+  {
+    id: 'ocr10',
+    recordCode: 'QD-2024-010',
+    recordName: 'Quyết định chấp thuận chủ trương đầu tư',
+    fileName: 'Quyet_dinh_dau_tu_Pegatron_Giai_doan_2.pdf',
+    fileFormat: 'PDF',
+    fileSize: '3.1 MB',
+    uploader: 'Lê Văn C',
+    version: 'v1.0',
+    type: 'InvestmentApproval',
+    folderId: 'f3',
+    linkedObject: {
+      id: 'e3',
+      name: 'Pegatron Vietnam',
+      type: 'ENTERPRISE'
+    },
+    documentNumber: '101/QĐ-UBND',
+    expiryDate: 'N/A',
+    status: 'Hợp lệ',
+    ocrResult: 'Thành công',
+    createdAt: '2024-03-25T08:00:00Z',
+    updatedAt: '2024-03-25T08:30:00Z'
+  },
+  {
+    id: 'ocr11',
+    recordCode: 'GPXD-2024-011',
+    recordName: 'Giấy phép xây dựng - Nhà máy Samsung H2',
+    fileName: 'GPXD_Samsung_H2.pdf',
+    fileFormat: 'PDF',
+    fileSize: '7.2 MB',
+    uploader: 'Trần Thị B',
+    version: 'v1.0',
+    type: 'GPXD',
+    folderId: 'f106',
+    linkedObject: {
+      id: 'e1',
+      name: 'Samsung Electronics Việt Nam',
+      type: 'ENTERPRISE'
+    },
+    documentNumber: '112/GPXD-QN',
+    expiryDate: '20/12/2025',
+    status: 'Hợp lệ',
+    ocrResult: 'Thành công',
+    createdAt: '2024-03-26T10:00:00Z',
+    updatedAt: '2024-03-26T10:30:00Z'
+  },
+  {
+    id: 'ocr12',
+    recordCode: 'PCCC-2024-012',
+    recordName: 'Giấy chứng nhận thẩm duyệt PCCC - VSIP',
+    fileName: 'PCCC_VSIP_Infrastucture.pdf',
+    fileFormat: 'PDF',
+    fileSize: '5.5 MB',
+    uploader: 'Lê Văn C',
+    version: 'v1.0',
+    type: 'PCCC',
+    folderId: 'f4',
+    linkedObject: {
+      id: 'e3',
+      name: 'Pegatron Vietnam',
+      type: 'ENTERPRISE'
+    },
+    documentNumber: '223/TD-PCCC',
+    expiryDate: 'N/A',
+    status: 'Hợp lệ',
+    ocrResult: 'Thành công',
+    createdAt: '2024-03-26T11:00:00Z',
+    updatedAt: '2024-03-26T11:45:00Z'
+  },
+  {
+    id: 'ocr13',
+    recordCode: 'ERC-2024-013',
+    recordName: 'Giấy chứng nhận đăng ký doanh nghiệp - Texhong',
+    fileName: 'ERC_Texhong_HaiHa.pdf',
+    fileFormat: 'PDF',
+    fileSize: '2.8 MB',
+    uploader: 'Nguyễn Văn A',
+    version: 'v1.0',
+    type: 'ERC',
+    folderId: 'f121',
+    linkedObject: {
+      id: 'e4',
+      name: 'Công ty CP Sợi Texhong Hải Hà',
+      type: 'ENTERPRISE'
+    },
+    documentNumber: '5701234567',
+    expiryDate: 'N/A',
+    status: 'Hợp lệ',
+    ocrResult: 'Thành công',
+    createdAt: '2024-03-27T09:00:00Z',
+    updatedAt: '2024-03-27T09:30:00Z'
+  },
+  {
+    id: 'ocr14',
+    recordCode: 'IRC-2024-014',
+    recordName: 'Giấy chứng nhận đăng ký đầu tư - Jinko Solar',
+    fileName: 'IRC_Jinko_Solar.pdf',
+    fileFormat: 'PDF',
+    fileSize: '4.1 MB',
+    uploader: 'Trần Thị B',
+    version: 'v1.0',
+    type: 'IRC',
+    folderId: 'f131',
+    linkedObject: {
+      id: 'e6',
+      name: 'Công ty TNHH Jinko Solar Việt Nam',
+      type: 'ENTERPRISE'
+    },
+    documentNumber: '1234567891',
+    expiryDate: '12/1/2071',
+    status: 'Hợp lệ',
+    ocrResult: 'Thành công',
+    createdAt: '2024-03-27T10:00:00Z',
+    updatedAt: '2024-03-27T10:30:00Z'
+  },
+  {
+    id: 'ocr15',
+    recordCode: 'MT-2024-015',
+    recordName: 'Giấy phép môi trường - Skoda',
+    fileName: 'GPMT_Skoda_VietNam.pdf',
+    fileFormat: 'PDF',
+    fileSize: '6.7 MB',
+    uploader: 'Lê Văn C',
+    version: 'v1.0',
+    type: 'EnvironmentLicense',
+    folderId: 'f121',
+    linkedObject: {
+      id: 'e9',
+      name: 'Công ty TNHH Skoda Việt Nam',
+      type: 'ENTERPRISE'
+    },
+    documentNumber: '88/GPMT-BTNMT',
+    expiryDate: '15/10/2034',
+    status: 'Hợp lệ',
+    ocrResult: 'Thành công',
+    createdAt: '2024-03-27T11:00:00Z',
+    updatedAt: '2024-03-27T11:30:00Z'
+  }
+];
+
+export const MOCK_FOLDERS: Folder[] = [
+  {
+    id: 'f100',
+    name: 'KCN DEEP C Quảng Ninh',
+    parentId: null,
+    path: '/KCN DEEP C Quảng Ninh',
+    isInheriting: true,
+    isWatermarkEnabled: false,
+    permissions: [
+      { id: 'p100', targetId: 'role-admin', targetName: 'Quản trị viên', targetType: 'ROLE', level: 'MANAGER' }
+    ],
+    createdAt: '2024-01-01T00:00:00Z',
+    updatedAt: '2024-01-01T00:00:00Z',
+    childFolderIds: ['f101', 'f102', 'f103'],
+    fileIds: []
+  },
+  {
+    id: 'f101',
+    name: 'Hồ sơ pháp lý KCN',
+    parentId: 'f100',
+    path: '/KCN DEEP C Quảng Ninh/Hồ sơ pháp lý KCN',
+    isInheriting: true,
+    isWatermarkEnabled: true,
+    permissions: [],
+    createdAt: '2024-01-01T00:00:00Z',
+    updatedAt: '2024-01-01T00:00:00Z',
+    childFolderIds: [],
+    fileIds: []
+  },
+  {
+    id: 'f102',
+    name: 'Hồ sơ hạ tầng',
+    parentId: 'f100',
+    path: '/KCN DEEP C Quảng Ninh/Hồ sơ hạ tầng',
+    isInheriting: true,
+    isWatermarkEnabled: false,
+    permissions: [],
+    createdAt: '2024-01-01T00:00:00Z',
+    updatedAt: '2024-01-01T00:00:00Z',
+    childFolderIds: [],
+    fileIds: []
+  },
+  {
+    id: 'f103',
+    name: 'Hồ sơ doanh nghiệp',
+    parentId: 'f100',
+    path: '/KCN DEEP C Quảng Ninh/Hồ sơ doanh nghiệp',
+    isInheriting: true,
+    isWatermarkEnabled: false,
+    permissions: [],
+    createdAt: '2024-01-01T00:00:00Z',
+    updatedAt: '2024-01-01T00:00:00Z',
+    childFolderIds: ['f104', 'f107'],
+    fileIds: []
+  },
+  {
+    id: 'f104',
+    name: 'Samsung Electronics Việt Nam',
+    parentId: 'f103',
+    path: '/KCN DEEP C Quảng Ninh/Hồ sơ doanh nghiệp/Samsung Electronics Việt Nam',
+    isInheriting: true,
+    isWatermarkEnabled: false,
+    permissions: [],
+    createdAt: '2024-01-01T00:00:00Z',
+    updatedAt: '2024-01-01T00:00:00Z',
+    childFolderIds: ['f105', 'f106'],
+    fileIds: []
+  },
+  {
+    id: 'f105',
+    name: 'Hồ sơ pháp lý',
+    parentId: 'f104',
+    path: '/KCN DEEP C Quảng Ninh/Hồ sơ doanh nghiệp/Samsung Electronics Việt Nam/Hồ sơ pháp lý',
+    isInheriting: true,
+    isWatermarkEnabled: true,
+    permissions: [],
+    createdAt: '2024-01-01T00:00:00Z',
+    updatedAt: '2024-01-01T00:00:00Z',
+    childFolderIds: [],
+    fileIds: ['ocr1', 'ocr2', 'ocr5']
+  },
+  {
+    id: 'f106',
+    name: 'Dự án đầu tư',
+    parentId: 'f104',
+    path: '/KCN DEEP C Quảng Ninh/Hồ sơ doanh nghiệp/Samsung Electronics Việt Nam/Dự án đầu tư',
+    isInheriting: true,
+    isWatermarkEnabled: false,
+    permissions: [],
+    createdAt: '2024-01-01T00:00:00Z',
+    updatedAt: '2024-01-01T00:00:00Z',
+    childFolderIds: [],
+    fileIds: ['ocr8', 'ocr11']
+  },
+  {
+    id: 'f107',
+    name: 'Foxconn (Hồng Hải)',
+    parentId: 'f103',
+    path: '/KCN DEEP C Quảng Ninh/Hồ sơ doanh nghiệp/Foxconn (Hồng Hải)',
+    isInheriting: true,
+    isWatermarkEnabled: false,
+    permissions: [],
+    createdAt: '2024-01-01T00:00:00Z',
+    updatedAt: '2024-01-01T00:00:00Z',
+    childFolderIds: ['f108', 'f109'],
+    fileIds: []
+  },
+  {
+    id: 'f108',
+    name: 'Hồ sơ pháp lý',
+    parentId: 'f107',
+    path: '/KCN DEEP C Quảng Ninh/Hồ sơ doanh nghiệp/Foxconn (Hồng Hải)/Hồ sơ pháp lý',
+    isInheriting: true,
+    isWatermarkEnabled: true,
+    permissions: [],
+    createdAt: '2024-01-01T00:00:00Z',
+    updatedAt: '2024-01-01T00:00:00Z',
+    childFolderIds: [],
+    fileIds: ['ocr3', 'ocr6', 'ocr9']
+  },
+  {
+    id: 'f109',
+    name: 'Dự án đầu tư',
+    parentId: 'f107',
+    path: '/KCN DEEP C Quảng Ninh/Hồ sơ doanh nghiệp/Foxconn (Hồng Hải)/Dự án đầu tư',
+    isInheriting: true,
+    isWatermarkEnabled: false,
+    permissions: [],
+    createdAt: '2024-01-01T00:00:00Z',
+    updatedAt: '2024-01-01T00:00:00Z',
+    childFolderIds: [],
+    fileIds: []
+  },
+  {
+    id: 'f1',
+    name: 'KCN VSIP',
+    parentId: null,
+    path: '/KCN VSIP',
+    isInheriting: true,
+    isWatermarkEnabled: false,
+    permissions: [
+      { id: 'p1', targetId: 'role-admin', targetName: 'Quản trị viên', targetType: 'ROLE', level: 'MANAGER' }
+    ],
+    createdAt: '2024-01-01T00:00:00Z',
+    updatedAt: '2024-01-01T00:00:00Z',
+    childFolderIds: ['f2', 'f110'],
+    fileIds: []
+  },
+  {
+    id: 'f2',
+    name: 'Khối Pháp chế',
+    parentId: 'f1',
+    path: '/KCN VSIP/Khối Pháp chế',
+    isInheriting: true,
+    isWatermarkEnabled: true,
+    permissions: [
+      { id: 'p2', targetId: 'dept-legal', targetName: 'Phòng Pháp chế', targetType: 'DEPARTMENT', level: 'EDITOR' }
+    ],
+    createdAt: '2024-01-02T00:00:00Z',
+    updatedAt: '2024-01-02T00:00:00Z',
+    childFolderIds: ['f3', 'f4'],
+    fileIds: []
+  },
+  {
+    id: 'f3',
+    name: 'Giấy phép IRC/ERC',
+    parentId: 'f2',
+    path: '/KCN VSIP/Khối Pháp chế/Giấy phép IRC/ERC',
+    isInheriting: true,
+    isWatermarkEnabled: true,
+    permissions: [],
+    createdAt: '2024-01-03T00:00:00Z',
+    updatedAt: '2024-01-03T00:00:00Z',
+    childFolderIds: [],
+    fileIds: ['ocr4', 'ocr7', 'ocr10']
+  },
+  {
+    id: 'f4',
+    name: 'Hồ sơ PCCC & GPXD',
+    parentId: 'f2',
+    path: '/KCN VSIP/Khối Pháp chế/Hồ sơ PCCC & GPXD',
+    isInheriting: false,
+    isWatermarkEnabled: true,
+    permissions: [
+      { id: 'p3', targetId: 'user-1', targetName: 'Nguyễn Văn A', targetType: 'USER', level: 'MANAGER' }
+    ],
+    createdAt: '2024-01-04T00:00:00Z',
+    updatedAt: '2024-01-04T00:00:00Z',
+    childFolderIds: [],
+    fileIds: ['ocr12']
+  },
+  {
+    id: 'f110',
+    name: 'Hồ sơ doanh nghiệp',
+    parentId: 'f1',
+    path: '/KCN VSIP/Hồ sơ doanh nghiệp',
+    isInheriting: true,
+    isWatermarkEnabled: false,
+    permissions: [],
+    createdAt: '2024-01-01T00:00:00Z',
+    updatedAt: '2024-01-01T00:00:00Z',
+    childFolderIds: [],
+    fileIds: []
+  },
+  {
+    id: 'f120',
+    name: 'KCN Bàu Bàng',
+    parentId: null,
+    path: '/KCN Bàu Bàng',
+    isInheriting: true,
+    isWatermarkEnabled: false,
+    permissions: [],
+    createdAt: '2024-01-01T00:00:00Z',
+    updatedAt: '2024-01-01T00:00:00Z',
+    childFolderIds: ['f121', 'f122'],
+    fileIds: []
+  },
+  {
+    id: 'f121',
+    name: 'Hồ sơ pháp lý',
+    parentId: 'f120',
+    path: '/KCN Bàu Bàng/Hồ sơ pháp lý',
+    isInheriting: true,
+    isWatermarkEnabled: true,
+    permissions: [],
+    createdAt: '2024-01-01T00:00:00Z',
+    updatedAt: '2024-01-01T00:00:00Z',
+    childFolderIds: [],
+    fileIds: ['ocr13', 'ocr15']
+  },
+  {
+    id: 'f122',
+    name: 'Hồ sơ doanh nghiệp',
+    parentId: 'f120',
+    path: '/KCN Bàu Bàng/Hồ sơ doanh nghiệp',
+    isInheriting: true,
+    isWatermarkEnabled: false,
+    permissions: [],
+    createdAt: '2024-01-01T00:00:00Z',
+    updatedAt: '2024-01-01T00:00:00Z',
+    childFolderIds: [],
+    fileIds: []
+  },
+  {
+    id: 'f130',
+    name: 'KCN Nam Tân Uyên',
+    parentId: null,
+    path: '/KCN Nam Tân Uyên',
+    isInheriting: true,
+    isWatermarkEnabled: false,
+    permissions: [],
+    createdAt: '2024-01-01T00:00:00Z',
+    updatedAt: '2024-01-01T00:00:00Z',
+    childFolderIds: ['f131'],
+    fileIds: []
+  },
+  {
+    id: 'f131',
+    name: 'Hồ sơ hạ tầng',
+    parentId: 'f130',
+    path: '/KCN Nam Tân Uyên/Hồ sơ hạ tầng',
+    isInheriting: true,
+    isWatermarkEnabled: true,
+    permissions: [],
+    createdAt: '2024-01-01T00:00:00Z',
+    updatedAt: '2024-01-01T00:00:00Z',
+    childFolderIds: [],
+    fileIds: ['ocr14']
+  }
+];
+
+export const MOCK_ENTERPRISES: Enterprise[] = [
+  {
+    id: 'e1',
+    externalId: 'BR-12345',
+    name: 'Công ty TNHH Samsung Electronics Việt Nam',
+    legalRepresentative: 'Choi Joo Ho',
+    taxCode: '0101234567',
+    industrialZoneId: '1',
+    industrialZoneName: 'KCN DEEP C Quảng Ninh',
+    industry: 'Điện tử',
+    status: 'active',
+    capitalType: 'FDI',
+    nationality: 'Hàn Quốc',
+    landArea: 50,
+    activeProjectsCount: 2,
+    activeLeaseContractsCount: 1,
+    ercNumber: '0101234567',
+    ercIssueDate: '2008-03-25',
+    ercIssuer: 'Sở KH&ĐT Bắc Ninh',
+    registeredCapitalVND: 22000000000000,
+    registeredCapitalUSD: 1000000000,
+    laborVN: 5000,
+    laborForeign: 200,
+    type: 'Công ty TNHH Hai thành viên trở lên',
+    position: 'Tổng Giám đốc',
+    headquarters: 'KCN Yên Phong I, Xã Yên Trung, Huyện Yên Phong, Tỉnh Bắc Ninh',
+    email: 'contact@samsung.com.vn',
+    website: 'www.samsung.com/vn',
+    hotline: '1800 588 889',
+    lateReportsCount: 1,
+    openTicketsCount: 2,
+    licenses: [
+      { id: 'l1', type: 'Giấy phép PCCC', number: 'PCCC-2023-001', issueDate: '2023-01-01', expiryDate: '2026-04-01', issuer: 'Cục Cảnh sát PCCC', status: 'expiring' },
+      { id: 'l2', type: 'Giấy phép Môi trường', number: 'MT-2022-045', issueDate: '2022-05-10', expiryDate: '2027-05-10', issuer: 'Bộ Tài nguyên & Môi trường', status: 'valid' }
+    ],
+    violations: [
+      { id: 'v1', title: 'Báo cáo lao động trễ hạn Quý 4/2025', severity: 'medium', date: '2026-01-15', status: 'open' }
+    ],
+    createdAt: '2024-01-15',
+    updatedAt: '2024-01-15'
+  },
+  {
+    id: 'e2',
+    name: 'Tập đoàn Khoa học Kỹ thuật Hồng Hải (Foxconn)',
+    legalRepresentative: 'Zhuo Xian Hong',
+    taxCode: '0102345678',
+    industrialZoneId: '1',
+    industrialZoneName: 'KCN DEEP C Quảng Ninh',
+    industry: 'Linh kiện điện tử',
+    status: 'active',
+    capitalType: 'FDI',
+    nationality: 'Đài Loan',
+    landArea: 30,
+    activeProjectsCount: 1,
+    activeLeaseContractsCount: 1,
+    ercNumber: '0102345678',
+    ercIssueDate: '2010-05-12',
+    ercIssuer: 'Sở KH&ĐT Quảng Ninh',
+    registeredCapitalVND: 15000000000000,
+    registeredCapitalUSD: 650000000,
+    laborVN: 3000,
+    laborForeign: 150,
+    type: 'Công ty Cổ phần',
+    position: 'Chủ tịch HĐQT',
+    headquarters: 'KCN Quế Võ, Tỉnh Bắc Ninh',
+    email: 'info@foxconn.com.vn',
+    hotline: '0222 3634 188',
+    lateReportsCount: 0,
+    openTicketsCount: 0,
+    licenses: [],
+    violations: [],
+    createdAt: '2024-02-20',
+    updatedAt: '2024-02-20'
+  },
+  {
+    id: 'e3',
+    name: 'Công ty TNHH Pegatron Việt Nam',
+    legalRepresentative: 'Chen Chi-Chuan',
+    taxCode: '0103456789',
+    industrialZoneId: '1',
+    industrialZoneName: 'KCN DEEP C Quảng Ninh',
+    industry: 'Thiết bị điện tử',
+    status: 'implementing',
+    capitalType: 'FDI',
+    nationality: 'Đài Loan',
+    landArea: 20,
+    activeProjectsCount: 1,
+    activeLeaseContractsCount: 1,
+    ercNumber: '0103456789',
+    ercIssueDate: '2020-03-15',
+    ercIssuer: 'Sở KH&ĐT Hải Phòng',
+    registeredCapitalVND: 11000000000000,
+    registeredCapitalUSD: 480000000,
+    laborVN: 1000,
+    laborForeign: 50,
+    type: 'Công ty TNHH Một thành viên',
+    position: 'Giám đốc Điều hành',
+    headquarters: 'KCN Deep C 2A, Hải Phòng',
+    email: 'hr@pegatron.com.vn',
+    hotline: '0225 3260 123',
+    lateReportsCount: 0,
+    openTicketsCount: 1,
+    licenses: [],
+    violations: [],
+    createdAt: '2024-03-01',
+    updatedAt: '2024-03-01'
+  },
+  {
+    id: 'e4',
+    name: 'Công ty CP Sợi Texhong Hải Hà',
+    legalRepresentative: 'Hong Tian Zhu',
+    taxCode: '0104567890',
+    industrialZoneId: '2',
+    industrialZoneName: 'KCN Texhong Hải Hà',
+    industry: 'Dệt may',
+    status: 'active',
+    capitalType: 'FDI',
+    nationality: 'Trung Quốc',
+    landArea: 40,
+    activeProjectsCount: 3,
+    activeLeaseContractsCount: 1,
+    ercNumber: '0104567890',
+    ercIssueDate: '2014-11-20',
+    ercIssuer: 'Sở KH&ĐT Quảng Ninh',
+    registeredCapitalVND: 8000000000000,
+    registeredCapitalUSD: 350000000,
+    laborVN: 2500,
+    laborForeign: 80,
+    type: 'Công ty Cổ phần',
+    position: 'Phó Tổng Giám đốc',
+    headquarters: 'KCN Hải Hà, Quảng Ninh',
+    email: 'office@texhong.com.vn',
+    hotline: '0203 3765 888',
+    lateReportsCount: 2,
+    openTicketsCount: 0,
+    licenses: [],
+    violations: [],
+    createdAt: '2024-01-10',
+    updatedAt: '2024-01-10'
+  },
+  {
+    id: 'e5',
+    name: 'Công ty TNHH Bumjin Electronics Việt Nam',
+    legalRepresentative: 'Park Kyu Sang',
+    taxCode: '0105678901',
+    industrialZoneId: '5',
+    industrialZoneName: 'KCN Đông Mai',
+    industry: 'Điện tử',
+    status: 'suspended',
+    capitalType: 'FDI',
+    nationality: 'Hàn Quốc',
+    landArea: 10,
+    activeProjectsCount: 1,
+    activeLeaseContractsCount: 1,
+    ercNumber: '0105678901',
+    ercIssueDate: '2019-07-05',
+    ercIssuer: 'Sở KH&ĐT Quảng Ninh',
+    registeredCapitalVND: 2000000000000,
+    registeredCapitalUSD: 85000000,
+    laborVN: 500,
+    laborForeign: 20,
+    type: 'Công ty TNHH Hai thành viên trở lên',
+    position: 'Giám đốc Tài chính',
+    headquarters: 'KCN Đông Mai, Quảng Yên, Quảng Ninh',
+    email: 'info@bumjin.com.vn',
+    hotline: '0203 3567 123',
+    lateReportsCount: 0,
+    openTicketsCount: 0,
+    licenses: [],
+    violations: [],
+    createdAt: '2024-04-05',
+    updatedAt: '2024-04-05'
+  },
+  {
+    id: 'e6',
+    name: 'Công ty TNHH Jinko Solar Việt Nam',
+    legalRepresentative: 'Chen Kang Ping',
+    taxCode: '0106789012',
+    industrialZoneId: '4',
+    industrialZoneName: 'KCN Sông Khoai (Amata)',
+    industry: 'Năng lượng tái tạo',
+    status: 'active',
+    capitalType: 'FDI',
+    nationality: 'Trung Quốc',
+    landArea: 25,
+    activeProjectsCount: 1,
+    activeLeaseContractsCount: 1,
+    ercNumber: '0106789012',
+    ercIssueDate: '2021-01-12',
+    ercIssuer: 'Sở KH&ĐT Quảng Ninh',
+    registeredCapitalVND: 12000000000000,
+    registeredCapitalUSD: 520000000,
+    laborVN: 1500,
+    laborForeign: 60,
+    type: 'Công ty TNHH Một thành viên',
+    position: 'Trưởng đại diện',
+    headquarters: 'KCN Sông Khoai, Quảng Yên, Quảng Ninh',
+    email: 'solar@jinko.com.vn',
+    hotline: '0203 3888 999',
+    lateReportsCount: 0,
+    openTicketsCount: 0,
+    licenses: [],
+    violations: [],
+    createdAt: '2024-05-12',
+    updatedAt: '2024-05-12'
+  },
+  {
+    id: 'e9',
+    name: 'Công ty TNHH Skoda Việt Nam',
+    legalRepresentative: 'Klaus Zellmer',
+    taxCode: '0109998887',
+    industrialZoneId: '2',
+    industrialZoneName: 'KCN Việt Hưng',
+    industry: 'Sản xuất ô tô',
+    status: 'active',
+    capitalType: 'FDI',
+    nationality: 'Cộng hòa Séc',
+    landArea: 20,
+    activeProjectsCount: 1,
+    activeLeaseContractsCount: 1,
+    ercNumber: '0109998887',
+    ercIssueDate: '2024-10-15',
+    ercIssuer: 'Sở KH&ĐT Quảng Ninh',
+    registeredCapitalVND: 12000000000000,
+    registeredCapitalUSD: 500000000,
+    laborVN: 1000,
+    laborForeign: 50,
+    type: 'Công ty TNHH',
+    position: 'Giám đốc Điều hành',
+    headquarters: 'KCN Việt Hưng, Hạ Long, Quảng Ninh',
+    email: 'info@skoda.com.vn',
+    hotline: '0203 3999 888',
+    lateReportsCount: 0,
+    openTicketsCount: 0,
+    licenses: [],
+    violations: [],
+    createdAt: '2024-10-15',
+    updatedAt: '2024-10-15'
+  },
+  {
+    id: 'e10',
+    name: 'Công ty CP Sợi Texhong Textile',
+    legalRepresentative: 'Hong Tian Zhu',
+    taxCode: '0104567890',
+    industrialZoneId: '3',
+    industrialZoneName: 'KCN Texhong Hải Hà',
+    industry: 'Dệt may',
+    status: 'active',
+    capitalType: 'FDI',
+    nationality: 'Trung Quốc',
+    landArea: 40,
+    activeProjectsCount: 1,
+    activeLeaseContractsCount: 1,
+    ercNumber: '0104567890',
+    ercIssueDate: '2014-11-20',
+    ercIssuer: 'Sở KH&ĐT Quảng Ninh',
+    registeredCapitalVND: 8000000000000,
+    registeredCapitalUSD: 350000000,
+    laborVN: 2500,
+    laborForeign: 80,
+    type: 'Công ty Cổ phần',
+    position: 'Chủ tịch HĐQT',
+    headquarters: 'KCN Hải Hà, Quảng Ninh',
+    email: 'office@texhong.com.vn',
+    hotline: '0203 3765 888',
+    lateReportsCount: 0,
+    openTicketsCount: 0,
+    licenses: [],
+    violations: [],
+    createdAt: '2024-01-10',
+    updatedAt: '2024-01-10'
+  },
+  {
+    id: 'e7',
+    name: 'Công ty CP Tập đoàn Thành Công',
+    legalRepresentative: 'Nguyễn Anh Tuấn',
+    taxCode: '0107890123',
+    industrialZoneId: '3',
+    industrialZoneName: 'KCN Việt Hưng',
+    industry: 'Sản xuất ô tô',
+    status: 'active',
+    capitalType: 'DDI',
+    nationality: 'Việt Nam',
+    landArea: 15,
+    activeProjectsCount: 2,
+    activeLeaseContractsCount: 1,
+    ercNumber: '0107890123',
+    ercIssueDate: '2005-06-18',
+    ercIssuer: 'Sở KH&ĐT Hà Nội',
+    registeredCapitalVND: 5000000000000,
+    registeredCapitalUSD: 215000000,
+    laborVN: 2000,
+    laborForeign: 10,
+    type: 'Công ty Cổ phần',
+    position: 'Chủ tịch Tập đoàn',
+    headquarters: 'KCN Việt Hưng, Hạ Long, Quảng Ninh',
+    email: 'contact@thanhcong.vn',
+    hotline: '1900 561 288',
+    lateReportsCount: 0,
+    openTicketsCount: 0,
+    licenses: [],
+    violations: [],
+    createdAt: '2024-06-18',
+    updatedAt: '2024-06-18'
+  },
+  {
+    id: 'e8',
+    name: 'Công ty TNHH Chưa Số Hóa Không Gian',
+    legalRepresentative: 'Nguyễn Văn Test',
+    taxCode: '0108888888',
+    industrialZoneId: 'chua-so-hoa',
+    industrialZoneName: 'KCN Chưa Số Hóa',
+    industry: 'Phần mềm',
+    status: 'active',
+    capitalType: 'DDI',
+    nationality: 'Việt Nam',
+    landArea: 5,
+    activeProjectsCount: 1,
+    activeLeaseContractsCount: 1,
+    ercNumber: '0108888888',
+    ercIssueDate: '2025-01-01',
+    ercIssuer: 'Sở KH&ĐT Quảng Ninh',
+    registeredCapitalVND: 1000000000000,
+    registeredCapitalUSD: 40000000,
+    laborVN: 100,
+    laborForeign: 5,
+    type: 'Công ty TNHH',
+    position: 'Giám đốc',
+    headquarters: 'Khu vực chưa xác định',
+    email: 'test@chua-so-hoa.vn',
+    hotline: '0123456789',
+    lateReportsCount: 0,
+    openTicketsCount: 0,
+    licenses: [],
+    violations: [],
+    createdAt: '2025-01-01',
+    updatedAt: '2025-01-01'
+  },
+  {
+    id: 'e-aaaa',
+    name: 'Doanh nghiệp AAAA (Chưa số hóa)',
+    legalRepresentative: 'Nguyễn Văn AAAA',
+    taxCode: '0109999999',
+    industrialZoneId: 'zone-aaaa',
+    industrialZoneName: 'KCN AAAA',
+    industry: 'Công nghệ cao',
+    status: 'active',
+    capitalType: 'DDI',
+    nationality: 'Việt Nam',
+    landArea: 5,
+    activeProjectsCount: 1,
+    activeLeaseContractsCount: 1,
+    ercNumber: '0109999999',
+    ercIssueDate: '2024-01-01',
+    ercIssuer: 'Sở KH&ĐT Quảng Ninh',
+    registeredCapitalVND: 100000000000,
+    registeredCapitalUSD: 4000000,
+    laborVN: 100,
+    laborForeign: 5,
+    type: 'Công ty TNHH Một thành viên',
+    position: 'Giám đốc',
+    headquarters: 'Quảng Ninh',
+    email: 'test@aaaa.vn',
+    hotline: '0909999999',
+    lateReportsCount: 0,
+    openTicketsCount: 0,
+    licenses: [],
+    violations: [],
+    createdAt: '2024-03-24',
+    updatedAt: '2024-03-24'
+  }
+];
 
 export const MOCK_MASTER_DATA: MasterDataCategory[] = [
   {
@@ -79,85 +1298,137 @@ export const MOCK_MASTER_DATA: MasterDataCategory[] = [
       { id: '5-2', code: 'HUYEN', name: 'Quận/Huyện/Thị xã/Thành phố thuộc tỉnh', status: 'active', createdAt: '2024-01-01', updatedAt: '2024-01-01' },
       { id: '5-3', code: 'XA', name: 'Xã/Phường/Thị trấn', status: 'active', createdAt: '2024-01-01', updatedAt: '2024-01-01' },
     ]
+  },
+  {
+    id: '6',
+    code: 'TINH_THANH',
+    name: 'Danh mục Tỉnh/Thành phố',
+    module: 'general',
+    moduleName: 'Hệ thống chung',
+    recordCount: 63,
+    status: 'active',
+    description: 'Danh sách 63 tỉnh thành phố Việt Nam',
+    items: [
+      { id: '6-1', code: 'HN', name: 'Hà Nội', status: 'active', createdAt: '2024-01-01', updatedAt: '2024-01-01' },
+      { id: '6-2', code: 'HCM', name: 'TP. Hồ Chí Minh', status: 'active', createdAt: '2024-01-01', updatedAt: '2024-01-01' },
+      { id: '6-3', code: 'HP', name: 'Hải Phòng', status: 'active', createdAt: '2024-01-01', updatedAt: '2024-01-01' },
+      { id: '6-4', code: 'DN', name: 'Đà Nẵng', status: 'active', createdAt: '2024-01-01', updatedAt: '2024-01-01' },
+      { id: '6-5', code: 'CT', name: 'Cần Thơ', status: 'active', createdAt: '2024-01-01', updatedAt: '2024-01-01' },
+      { id: '6-6', code: 'QN', name: 'Quảng Ninh', status: 'active', createdAt: '2024-01-01', updatedAt: '2024-01-01' },
+      { id: '6-7', code: 'BN', name: 'Bắc Ninh', status: 'active', createdAt: '2024-01-01', updatedAt: '2024-01-01' },
+      { id: '6-8', code: 'BD', name: 'Bình Dương', status: 'active', createdAt: '2024-01-01', updatedAt: '2024-01-01' },
+      { id: '6-9', code: 'DNA', name: 'Đồng Nai', status: 'active', createdAt: '2024-01-01', updatedAt: '2024-01-01' },
+      { id: '6-10', code: 'LA', name: 'Long An', status: 'active', createdAt: '2024-01-01', updatedAt: '2024-01-01' },
+    ]
   }
 ];
 
 export const MOCK_ROLES: Role[] = [
   { 
-    id: '1', 
-    name: 'Quản trị hệ thống', 
-    code: 'ADMIN', 
-    userCount: 3, 
+    id: 'super_admin', 
+    name: 'Super Admin', 
+    code: 'SUPER_ADMIN', 
+    userCount: 1, 
     type: 'system', 
     createdAt: '2024-01-01',
     permissions: [
       { module: 'dashboard', moduleName: 'Tổng quan', actions: { view: true, create: true, edit: true, delete: true, export: true } },
       { module: 'industrial_zones', moduleName: 'Quản lý KCN', actions: { view: true, create: true, edit: true, delete: true, export: true } },
       { module: 'enterprises', moduleName: 'Quản lý Doanh nghiệp', actions: { view: true, create: true, edit: true, delete: true, export: true } },
-      { module: 'system_admin', moduleName: 'Quản trị hệ thống', actions: { view: true, create: true, edit: true, delete: true, export: true } },
+      { module: 'system_admin', moduleName: 'Hệ thống', actions: { view: true, create: true, edit: true, delete: true, export: true } },
+      { module: 'map', moduleName: 'Bản đồ GIS', actions: { view: true, create: true, edit: true, delete: true, export: true } },
+      { module: 'legal', moduleName: 'Hồ sơ pháp lý', actions: { view: true, create: true, edit: true, delete: true, export: true } },
+      { module: 'infrastructure', moduleName: 'Hạ tầng kỹ thuật', actions: { view: true, create: true, edit: true, delete: true, export: true } },
+      { module: 'environment', moduleName: 'Môi trường & Quan trắc', actions: { view: true, create: true, edit: true, delete: true, export: true } },
+      { module: 'safety', moduleName: 'An toàn & Sự cố', actions: { view: true, create: true, edit: true, delete: true, export: true } },
+      { module: 'g2b', moduleName: 'Dịch vụ công G2B', actions: { view: true, create: true, edit: true, delete: true, export: true } },
+      { module: 'chatbot', moduleName: 'AI Chatbot', actions: { view: true, create: true, edit: true, delete: true, export: true } },
+      { module: 'ocr', moduleName: 'AI OCR', actions: { view: true, create: true, edit: true, delete: true, export: true } },
+      { module: 'bi', moduleName: 'Báo cáo BI', actions: { view: true, create: true, edit: true, delete: true, export: true } },
     ]
   },
   { 
-    id: '2', 
-    name: 'Lãnh đạo Ban Quản lý', 
-    code: 'MANAGER', 
-    userCount: 5, 
+    id: 'management_board', 
+    name: 'Ban quản lý KCN/CCN', 
+    code: 'MANAGEMENT_BOARD', 
+    userCount: 15, 
     type: 'system', 
     createdAt: '2024-01-01',
     permissions: [
       { module: 'dashboard', moduleName: 'Tổng quan', actions: { view: true, create: false, edit: false, delete: false, export: true } },
       { module: 'industrial_zones', moduleName: 'Quản lý KCN', actions: { view: true, create: false, edit: false, delete: false, export: true } },
-      { module: 'enterprises', moduleName: 'Quản lý Doanh nghiệp', actions: { view: true, create: false, edit: false, delete: false, export: true } },
-      { module: 'bi', moduleName: 'Báo cáo BI', actions: { view: true, create: true, edit: true, delete: true, export: true } },
+      { module: 'legal', moduleName: 'Hồ sơ pháp lý', actions: { view: true, create: false, edit: true, delete: false, export: true } },
+      { module: 'g2b', moduleName: 'Dịch vụ công G2B', actions: { view: true, create: false, edit: true, delete: false, export: true } },
+      { module: 'bi', moduleName: 'Báo cáo BI', actions: { view: true, create: false, edit: false, delete: false, export: true } },
     ]
   },
   { 
-    id: '3', 
-    name: 'Cán bộ Hạ tầng', 
-    code: 'INFRA_STAFF', 
-    userCount: 12, 
+    id: 'specialist', 
+    name: 'Chuyên viên chuyên ngành', 
+    code: 'SPECIALIST', 
+    userCount: 45, 
     type: 'system', 
     createdAt: '2024-01-01',
     permissions: [
-      { module: 'dashboard', moduleName: 'Tổng quan', actions: { view: true, create: false, edit: false, delete: false, export: false } },
-      { module: 'infrastructure', moduleName: 'Quản lý Hạ tầng', actions: { view: true, create: true, edit: true, delete: false, export: true } },
-      { module: 'industrial_zones', moduleName: 'Quản lý KCN', actions: { view: true, create: false, edit: false, delete: false, export: false } },
+      { module: 'industrial_zones', moduleName: 'Quản lý KCN', actions: { view: true, create: true, edit: true, delete: false, export: true } },
+      { module: 'enterprises', moduleName: 'Quản lý Doanh nghiệp', actions: { view: true, create: true, edit: true, delete: false, export: true } },
+      { module: 'infrastructure', moduleName: 'Hạ tầng kỹ thuật', actions: { view: true, create: true, edit: true, delete: false, export: true } },
+      { module: 'environment', moduleName: 'Môi trường & Quan trắc', actions: { view: true, create: true, edit: true, delete: false, export: true } },
+      { module: 'legal', moduleName: 'Hồ sơ pháp lý', actions: { view: true, create: true, edit: true, delete: false, export: true } },
+      { module: 'map', moduleName: 'Bản đồ GIS', actions: { view: true, create: false, edit: true, delete: false, export: true } },
     ]
   },
   { 
-    id: '4', 
-    name: 'Cán bộ Môi trường', 
-    code: 'ENV_STAFF', 
+    id: 'infra_investor', 
+    name: 'Chủ đầu tư hạ tầng', 
+    code: 'INFRA_INVESTOR', 
+    userCount: 20, 
+    type: 'custom', 
+    createdAt: '2024-01-01',
+    permissions: [
+      { module: 'infrastructure', moduleName: 'Hạ tầng kỹ thuật', actions: { view: true, create: true, edit: true, delete: true, export: true } },
+      { module: 'industrial_zones', moduleName: 'Quản lý KCN', actions: { view: true, create: false, edit: false, delete: false, export: true } },
+      { module: 'bi', moduleName: 'Báo cáo BI', actions: { view: true, create: false, edit: false, delete: false, export: true } },
+    ]
+  },
+  { 
+    id: 'secondary_enterprise', 
+    name: 'Doanh nghiệp thứ cấp', 
+    code: 'SECONDARY_ENTERPRISE', 
+    userCount: 250, 
+    type: 'custom', 
+    createdAt: '2024-01-01',
+    permissions: [
+      { module: 'dashboard', moduleName: 'Tổng quan', actions: { view: true, create: false, edit: false, delete: false, export: false } },
+      { module: 'g2b', moduleName: 'Dịch vụ công G2B', actions: { view: true, create: true, edit: false, delete: false, export: false } },
+      { module: 'legal', moduleName: 'Hồ sơ pháp lý', actions: { view: true, create: true, edit: false, delete: false, export: false } },
+      { module: 'enterprises', moduleName: 'Quản lý Doanh nghiệp', actions: { view: true, create: false, edit: false, delete: false, export: false } },
+    ]
+  },
+  { 
+    id: 'inspector', 
+    name: 'Thanh tra/kiểm tra', 
+    code: 'INSPECTOR', 
+    userCount: 10, 
+    type: 'system', 
+    createdAt: '2024-01-01',
+    permissions: [
+      { module: 'safety', moduleName: 'An toàn & Sự cố', actions: { view: true, create: true, edit: true, delete: false, export: true } },
+      { module: 'environment', moduleName: 'Môi trường & Quan trắc', actions: { view: true, create: true, edit: true, delete: false, export: true } },
+      { module: 'legal', moduleName: 'Hồ sơ pháp lý', actions: { view: true, create: false, edit: false, delete: false, export: false } },
+    ]
+  },
+  { 
+    id: 'leadership', 
+    name: 'Lãnh đạo', 
+    code: 'LEADERSHIP', 
     userCount: 8, 
     type: 'system', 
     createdAt: '2024-01-01',
     permissions: [
-      { module: 'dashboard', moduleName: 'Tổng quan', actions: { view: true, create: false, edit: false, delete: false, export: false } },
-      { module: 'environment', moduleName: 'Quản lý Môi trường', actions: { view: true, create: true, edit: true, delete: false, export: true } },
-      { module: 'industrial_zones', moduleName: 'Quản lý KCN', actions: { view: true, create: false, edit: false, delete: false, export: false } },
-    ]
-  },
-  { 
-    id: '5', 
-    name: 'Đại diện Doanh nghiệp', 
-    code: 'ENTERPRISE', 
-    userCount: 150, 
-    type: 'custom', 
-    createdAt: '2024-02-15',
-    permissions: [
-      { module: 'dashboard', moduleName: 'Tổng quan', actions: { view: true, create: false, edit: false, delete: false, export: false } },
-      { module: 'g2b', moduleName: 'Dịch vụ công G2B', actions: { view: true, create: true, edit: true, delete: false, export: false } },
-    ]
-  },
-  { 
-    id: '6', 
-    name: 'Chuyên viên Tiếp nhận', 
-    code: 'RECEPTIONIST', 
-    userCount: 4, 
-    type: 'custom', 
-    createdAt: '2024-03-10',
-    permissions: [
-      { module: 'g2b', moduleName: 'Dịch vụ công G2B', actions: { view: true, create: false, edit: true, delete: false, export: true } },
+      { module: 'dashboard', moduleName: 'Tổng quan', actions: { view: true, create: false, edit: false, delete: false, export: true } },
+      { module: 'bi', moduleName: 'Báo cáo BI', actions: { view: true, create: false, edit: false, delete: false, export: true } },
+      { module: 'safety', moduleName: 'An toàn & Sự cố', actions: { view: true, create: false, edit: false, delete: false, export: false } },
     ]
   },
 ];
@@ -169,7 +1440,7 @@ export const MOCK_USERS: User[] = [
     fullName: 'Nguyễn Văn A', 
     email: 'vana@smartipm.vn', 
     phone: '0901234567', 
-    role: 'Quản trị viên', 
+    role: 'Super Admin', 
     status: 'active', 
     mfaEnabled: true, 
     avatar: 'A',
@@ -185,7 +1456,7 @@ export const MOCK_USERS: User[] = [
     fullName: 'Trần Thị B', 
     email: 'thib@smartipm.vn', 
     phone: '0902345678', 
-    role: 'Cán bộ quản lý', 
+    role: 'Ban quản lý KCN/CCN', 
     status: 'active', 
     mfaEnabled: false, 
     avatar: 'B',
@@ -217,7 +1488,7 @@ export const MOCK_USERS: User[] = [
     fullName: 'Phạm Minh D', 
     email: 'minhd@smartipm.vn', 
     phone: '0904567890', 
-    role: 'Cán bộ kỹ thuật', 
+    role: 'Chuyên viên chuyên ngành', 
     status: 'active', 
     mfaEnabled: false, 
     avatar: 'D',
@@ -233,7 +1504,7 @@ export const MOCK_USERS: User[] = [
     fullName: 'Nguyễn Văn Thành', 
     email: 'thanh.nguyen@smartipm.vn', 
     phone: '0905678901', 
-    role: 'Cán bộ Môi trường', 
+    role: 'Chuyên viên chuyên ngành', 
     status: 'active', 
     mfaEnabled: false, 
     mfaSetupRequired: true,
@@ -244,34 +1515,284 @@ export const MOCK_USERS: User[] = [
     position: 'Chuyên viên Môi trường',
     dataScope: ['5']
   },
-  { id: '6', username: 'hoa.le', fullName: 'Lê Thị Hoa', email: 'hoa.le@smartipm.vn', phone: '0906789012', role: 'Cán bộ quản lý', status: 'active', mfaEnabled: false, avatar: 'H' },
-  { id: '7', username: 'dung.pham', fullName: 'Phạm Văn Dũng', email: 'dung.pham@smartipm.vn', phone: '0907890123', role: 'Cán bộ kỹ thuật', status: 'locked', mfaEnabled: false, avatar: 'D' },
+  { id: '6', username: 'hoa.le', fullName: 'Lê Thị Hoa', email: 'hoa.le@smartipm.vn', phone: '0906789012', role: 'Ban quản lý KCN/CCN', status: 'active', mfaEnabled: false, avatar: 'H' },
+  { id: '7', username: 'dung.pham', fullName: 'Phạm Văn Dũng', email: 'dung.pham@smartipm.vn', phone: '0907890123', role: 'Chuyên viên chuyên ngành', status: 'locked', mfaEnabled: false, avatar: 'D' },
   { id: '8', username: 'lan.tran', fullName: 'Trần Thị Lan', email: 'lan.tran@smartipm.vn', phone: '0908901234', role: 'Lãnh đạo', status: 'active', mfaEnabled: true, avatar: 'L' },
-  { id: '9', username: 'hung.nguyen', fullName: 'Nguyễn Văn Hùng', email: 'hung.nguyen@smartipm.vn', phone: '0909012345', role: 'Cán bộ Môi trường', status: 'active', mfaEnabled: false, avatar: 'H' },
-  { id: '10', username: 'mai.le', fullName: 'Lê Thị Mai', email: 'mai.le@smartipm.vn', phone: '0910123456', role: 'Cán bộ quản lý', status: 'active', mfaEnabled: true, avatar: 'M' },
-  { id: '11', username: 'tuan.anh', fullName: 'Nguyễn Tuấn Anh', email: 'tuan.anh@smartipm.vn', phone: '0911234567', role: 'Cán bộ kỹ thuật', status: 'active', mfaEnabled: false, avatar: 'T' },
-  { id: '12', username: 'ngoc.anh', fullName: 'Trần Ngọc Anh', email: 'ngoc.anh@smartipm.vn', phone: '0912345678', role: 'Cán bộ Môi trường', status: 'active', mfaEnabled: false, avatar: 'N' },
-  { id: '13', username: 'quang.huy', fullName: 'Lê Quang Huy', email: 'quang.huy@smartipm.vn', phone: '0913456789', role: 'Quản trị viên', status: 'active', mfaEnabled: true, avatar: 'Q' },
-  { id: '14', username: 'minh.tuan', fullName: 'Phạm Minh Tuấn', email: 'minh.tuan@smartipm.vn', phone: '0914567890', role: 'Cán bộ quản lý', status: 'locked', mfaEnabled: false, avatar: 'M' },
+  { id: '9', username: 'hung.nguyen', fullName: 'Nguyễn Văn Hùng', email: 'hung.nguyen@smartipm.vn', phone: '0909012345', role: 'Chuyên viên chuyên ngành', status: 'active', mfaEnabled: false, avatar: 'H' },
+  { id: '10', username: 'mai.le', fullName: 'Lê Thị Mai', email: 'mai.le@smartipm.vn', phone: '0910123456', role: 'Ban quản lý KCN/CCN', status: 'active', mfaEnabled: true, avatar: 'M' },
+  { id: '11', username: 'tuan.anh', fullName: 'Nguyễn Tuấn Anh', email: 'tuan.anh@smartipm.vn', phone: '0911234567', role: 'Chuyên viên chuyên ngành', status: 'active', mfaEnabled: false, avatar: 'T' },
+  { id: '12', username: 'ngoc.anh', fullName: 'Trần Ngọc Anh', email: 'ngoc.anh@smartipm.vn', phone: '0912345678', role: 'Chuyên viên chuyên ngành', status: 'active', mfaEnabled: false, avatar: 'N' },
+  { id: '13', username: 'quang.huy', fullName: 'Lê Quang Huy', email: 'quang.huy@smartipm.vn', phone: '0913456789', role: 'Super Admin', status: 'active', mfaEnabled: true, avatar: 'Q' },
+  { id: '14', username: 'minh.tuan', fullName: 'Phạm Minh Tuấn', email: 'minh.tuan@smartipm.vn', phone: '0914567890', role: 'Ban quản lý KCN/CCN', status: 'locked', mfaEnabled: false, avatar: 'M' },
   { id: '15', username: 'thu.ha', fullName: 'Nguyễn Thị Thu Hà', email: 'thu.ha@smartipm.vn', phone: '0915678901', role: 'Lãnh đạo', status: 'active', mfaEnabled: true, avatar: 'T' },
-  { id: '16', username: 'viet.hoang', fullName: 'Lê Việt Hoàng', email: 'viet.hoang@smartipm.vn', phone: '0916789012', role: 'Cán bộ kỹ thuật', status: 'active', mfaEnabled: false, avatar: 'V' },
-  { id: '17', username: 'thuy.linh', fullName: 'Phạm Thùy Linh', email: 'thuy.linh@smartipm.vn', phone: '0917890123', role: 'Cán bộ Môi trường', status: 'active', mfaEnabled: false, avatar: 'T' },
-  { id: '18', username: 'duc.thanh', fullName: 'Nguyễn Đức Thành', email: 'duc.thanh@smartipm.vn', phone: '0918901234', role: 'Cán bộ quản lý', status: 'active', mfaEnabled: true, avatar: 'D' },
-  { id: '19', username: 'kim.chi', fullName: 'Trần Kim Chi', email: 'kim.chi@smartipm.vn', phone: '0919012345', role: 'Cán bộ kỹ thuật', status: 'locked', mfaEnabled: false, avatar: 'K' },
+  { id: '16', username: 'viet.hoang', fullName: 'Lê Việt Hoàng', email: 'viet.hoang@smartipm.vn', phone: '0916789012', role: 'Chuyên viên chuyên ngành', status: 'active', mfaEnabled: false, avatar: 'V' },
+  { id: '17', username: 'thuy.linh', fullName: 'Phạm Thùy Linh', email: 'thuy.linh@smartipm.vn', phone: '0917890123', role: 'Chuyên viên chuyên ngành', status: 'active', mfaEnabled: false, avatar: 'T' },
+  { id: '18', username: 'duc.thanh', fullName: 'Nguyễn Đức Thành', email: 'duc.thanh@smartipm.vn', phone: '0918901234', role: 'Ban quản lý KCN/CCN', status: 'active', mfaEnabled: true, avatar: 'D' },
+  { id: '19', username: 'kim.chi', fullName: 'Trần Kim Chi', email: 'kim.chi@smartipm.vn', phone: '0919012345', role: 'Chuyên viên chuyên ngành', status: 'locked', mfaEnabled: false, avatar: 'K' },
   { id: '20', username: 'bao.ngoc', fullName: 'Lê Bảo Ngọc', email: 'bao.ngoc@smartipm.vn', phone: '0920123456', role: 'Lãnh đạo', status: 'active', mfaEnabled: true, avatar: 'B' },
-  { id: '21', username: 'gia.huy', fullName: 'Nguyễn Gia Huy', email: 'gia.huy@smartipm.vn', phone: '0921234567', role: 'Cán bộ Môi trường', status: 'active', mfaEnabled: false, avatar: 'G' },
-  { id: '22', username: 'thanh.thao', fullName: 'Trần Thanh Thảo', email: 'thanh.thao@smartipm.vn', phone: '0922345678', role: 'Cán bộ quản lý', status: 'active', mfaEnabled: false, avatar: 'T' },
-  { id: '23', username: 'minh.tri', fullName: 'Lê Minh Trí', email: 'minh.tri@smartipm.vn', phone: '0923456789', role: 'Cán bộ kỹ thuật', status: 'active', mfaEnabled: true, avatar: 'M' },
-  { id: '24', username: 'hong.nhung', fullName: 'Phạm Hồng Nhung', email: 'hong.nhung@smartipm.vn', phone: '0924567890', role: 'Quản trị viên', status: 'active', mfaEnabled: false, avatar: 'H' },
-  { id: '25', username: 'quoc.bao', fullName: 'Nguyễn Quốc Bảo', email: 'quoc.bao@smartipm.vn', phone: '0925678901', role: 'Cán bộ quản lý', status: 'locked', mfaEnabled: false, avatar: 'Q' },
+  { id: '21', username: 'gia.huy', fullName: 'Nguyễn Gia Huy', email: 'gia.huy@smartipm.vn', phone: '0921234567', role: 'Chuyên viên chuyên ngành', status: 'active', mfaEnabled: false, avatar: 'G' },
+  { id: '22', username: 'thanh.thao', fullName: 'Trần Thanh Thảo', email: 'thanh.thao@smartipm.vn', phone: '0922345678', role: 'Ban quản lý KCN/CCN', status: 'active', mfaEnabled: false, avatar: 'T' },
+  { id: '23', username: 'investor.a', fullName: 'Nguyễn Văn Đầu Tư', email: 'investor.a@smartipm.vn', phone: '0923456789', role: 'Chủ đầu tư hạ tầng', status: 'active', mfaEnabled: true, avatar: 'I' },
+  { id: '24', username: 'enterprise.b', fullName: 'Lê Văn Doanh Nghiệp', email: 'enterprise.b@smartipm.vn', phone: '0924567890', role: 'Doanh nghiệp thứ cấp', status: 'active', mfaEnabled: false, avatar: 'E' },
+  { id: '25', username: 'inspector.c', fullName: 'Phạm Văn Thanh Tra', email: 'inspector.c@smartipm.vn', phone: '0925678901', role: 'Thanh tra/kiểm tra', status: 'active', mfaEnabled: true, avatar: 'S' },
+];
+
+export const MOCK_PROJECTS: InvestmentProject[] = [
+  {
+    id: 'p1',
+    name: 'Dự án Sản xuất Linh kiện Điện tử Samsung H1',
+    code: 'IRC-SS-2024-001',
+    investorId: 'e1',
+    investorName: 'Công ty TNHH Samsung Electronics Việt Nam',
+    enterpriseId: 'e1',
+    enterpriseName: 'Công ty TNHH Samsung Electronics Việt Nam',
+    ircNumber: '1234567890',
+    ircIssueDate: '2024-01-15',
+    ircRevision: 2,
+    issuingAuthority: 'Ban Quản lý KCN Quảng Ninh',
+    objective: 'Sản xuất linh kiện điện tử, bảng mạch in (PCB)',
+    capacity: '10.000.000 sản phẩm/năm',
+    landAreaHa: 15,
+    industrialZoneId: '1',
+    industrialZoneName: 'KCN DEEP C Quảng Ninh',
+    landPlotCode: 'A1-01',
+    totalInvestmentVND: 2500,
+    totalInvestmentUSD: 100,
+    implementedCapitalVND: 1850,
+    implementedCapitalUSD: 75,
+    disbursementHistory: [
+      { id: 'd1', date: '2024-02-01', period: 'Quý 1/2024', amountVND: 500, amountUSD: 20, note: 'Giai đoạn 1: Giải phóng mặt bằng', status: 'submitted', isSigned: true },
+      { id: 'd2', date: '2024-05-15', period: 'Quý 2/2024', amountVND: 800, amountUSD: 32, note: 'Giai đoạn 2: Xây dựng nhà xưởng', status: 'submitted', isSigned: true },
+      { id: 'd3', date: '2024-10-10', period: 'Quý 4/2024', amountVND: 550, amountUSD: 23, note: 'Giai đoạn 3: Lắp đặt máy móc', status: 'submitted', isSigned: true }
+    ],
+    laborVN_Registered: 5000,
+    laborForeign_Registered: 200,
+    laborVN_Actual: 4200,
+    laborForeign_Actual: 180,
+    laborReports: [
+      { id: 'l1', date: '2024-06-30', period: '6 tháng đầu năm 2024', totalLabor: 1550, laborVN: 1500, laborForeign: 50, laborFemale: 800, note: 'Báo cáo 6 tháng đầu năm', status: 'submitted', isSigned: true },
+      { id: 'l2', date: '2024-12-31', period: 'Cả năm 2024', totalLabor: 4380, laborVN: 4200, laborForeign: 180, laborFemale: 2100, note: 'Báo cáo cuối năm 2024', status: 'submitted', isSigned: true }
+    ],
+    fieldPhotos: [
+      { id: 'ph1', url: 'https://picsum.photos/seed/factory1/800/600', caption: 'Toàn cảnh nhà máy H1', date: '2024-11-20', source: 'uav' },
+      { id: 'ph2', url: 'https://picsum.photos/seed/factory2/800/600', caption: 'Dây chuyền sản xuất SMT', date: '2024-12-05', source: 'mobile' }
+    ],
+    legalDocuments: [
+      { id: 'doc1', title: 'Giấy chứng nhận đăng ký đầu tư', type: 'IRC', issueDate: '2024-01-15', fileUrl: '#', status: 'valid' },
+      { id: 'doc2', title: 'Phê duyệt ĐTM', type: 'ĐTM', issueDate: '2024-02-10', fileUrl: '#', status: 'valid' },
+      { id: 'doc3', title: 'Giấy phép xây dựng', type: 'GPXD', issueDate: '2024-03-20', fileUrl: '#', status: 'valid' }
+    ],
+    milestones: [
+      { id: 'm1', title: 'Cấp GCN Đăng ký đầu tư (IRC)', date: '2024-01-15', status: 'completed', desc: 'Đã nhận bản gốc IRC từ BQL KCN' },
+      { id: 'm2', title: 'Bàn giao mặt bằng sạch', date: '2024-02-01', status: 'completed', desc: 'Nhận bàn giao 15ha đất tại lô A1-01' },
+      { id: 'm3', title: 'Khởi công xây dựng', date: '2024-03-15', status: 'completed', desc: 'Bắt đầu thi công móng nhà xưởng H1' },
+      { id: 'm4', title: 'Cất nóc nhà xưởng', date: '2024-08-20', status: 'completed', desc: 'Hoàn thành phần thô nhà xưởng' },
+      { id: 'm5', title: 'Lắp đặt máy móc thiết bị', date: '2024-10-15', status: 'completed', desc: 'Nhập khẩu và lắp đặt dây chuyền SMT' },
+      { id: 'm6', title: 'Vận hành thử nghiệm', date: '2024-12-01', status: 'completed', desc: 'Chạy thử dây chuyền sản xuất' },
+      { id: 'm7', title: 'Khánh thành & Đi vào hoạt động', date: '2025-01-10', status: 'completed', desc: 'Chính thức sản xuất thương mại' },
+    ],
+    status: 'operation',
+    createdAt: '2024-01-15',
+    updatedAt: '2024-01-15'
+  },
+  {
+    id: 'p2',
+    name: 'Nhà máy Sản xuất Màn hình Foxconn QN',
+    code: 'IRC-FX-2024-002',
+    investorId: 'e2',
+    investorName: 'Tập đoàn Khoa học Kỹ thuật Hồng Hải (Foxconn)',
+    totalInvestmentVND: 1500,
+    totalInvestmentUSD: 65,
+    landAreaHa: 10,
+    industrialZoneId: '1',
+    industrialZoneName: 'KCN DEEP C Quảng Ninh',
+    landPlotCode: 'A1-02',
+    status: 'construction',
+    createdAt: '2024-02-20',
+    updatedAt: '2024-02-20'
+  },
+  {
+    id: 'p3',
+    name: 'Dự án Lắp ráp Thiết bị Pegatron Giai đoạn 1',
+    code: 'IRC-PG-2024-003',
+    investorId: 'e3',
+    investorName: 'Công ty TNHH Pegatron Việt Nam',
+    totalInvestmentVND: 1100,
+    totalInvestmentUSD: 48,
+    landAreaHa: 8,
+    industrialZoneId: '1',
+    industrialZoneName: 'KCN DEEP C Quảng Ninh',
+    landPlotCode: 'A1-03',
+    status: 'irc_granted',
+    createdAt: '2024-03-01',
+    updatedAt: '2024-03-01'
+  },
+  {
+    id: 'p4',
+    name: 'Nhà máy Sợi Texhong Hải Hà Giai đoạn 3',
+    code: 'IRC-TH-2024-004',
+    investorId: 'e4',
+    investorName: 'Công ty CP Sợi Texhong Hải Hà',
+    totalInvestmentVND: 800,
+    totalInvestmentUSD: 35,
+    landAreaHa: 12,
+    industrialZoneId: '2',
+    industrialZoneName: 'KCN Texhong Hải Hà',
+    landPlotCode: 'HH-04',
+    status: 'proposal',
+    createdAt: '2024-01-10',
+    updatedAt: '2024-01-10'
+  },
+  {
+    id: 'p5',
+    name: 'Dự án Sản xuất Bản mạch Bumjin',
+    code: 'IRC-BJ-2024-005',
+    investorId: 'e5',
+    investorName: 'Công ty TNHH Bumjin Electronics Việt Nam',
+    totalInvestmentVND: 200,
+    totalInvestmentUSD: 8.5,
+    landAreaHa: 5,
+    industrialZoneId: '5',
+    industrialZoneName: 'KCN Đông Mai',
+    landPlotCode: 'DM-05',
+    status: 'survey',
+    createdAt: '2024-04-05',
+    updatedAt: '2024-04-05'
+  },
+  {
+    id: 'p6',
+    name: 'Nhà máy Pin Năng lượng Mặt trời Jinko Solar',
+    code: 'IRC-JS-2024-006',
+    investorId: 'e6',
+    investorName: 'Công ty TNHH Jinko Solar Việt Nam',
+    totalInvestmentVND: 1200,
+    totalInvestmentUSD: 52,
+    landAreaHa: 25,
+    industrialZoneId: '4',
+    industrialZoneName: 'KCN Sông Khoai (Amata)',
+    landPlotCode: 'SK-01',
+    status: 'contact',
+    createdAt: '2024-05-12',
+    updatedAt: '2024-05-12'
+  },
+  {
+    id: 'p7',
+    name: 'Dự án Lắp ráp Ô tô Thành Công Việt Hưng',
+    code: 'IRC-TC-2024-007',
+    investorId: 'e7',
+    investorName: 'Công ty CP Tập đoàn Thành Công',
+    totalInvestmentVND: 500,
+    totalInvestmentUSD: 21.5,
+    landAreaHa: 15,
+    industrialZoneId: '3',
+    industrialZoneName: 'KCN Việt Hưng',
+    landPlotCode: 'VH-07',
+    status: 'operation',
+    createdAt: '2024-06-18',
+    updatedAt: '2024-06-18'
+  }
+];
+
+export const MOCK_SLA_RULES: SLARule[] = [
+  {
+    id: 'SLA-001',
+    ticketType: 'Sự cố hạ tầng điện',
+    commitmentTime: 2,
+    reminderTime: 0.5,
+    escalationAction: 'Tự động CC email cho Trưởng phòng Kỹ thuật',
+    status: 'active',
+    createdAt: '2026-01-15T08:00:00Z',
+    updatedAt: '2026-01-15T08:00:00Z'
+  },
+  {
+    id: 'SLA-002',
+    ticketType: 'Thắc mắc thủ tục hành chính',
+    commitmentTime: 24,
+    reminderTime: 4,
+    escalationAction: 'Gửi thông báo nhắc nhở cho Chuyên viên thụ lý',
+    status: 'active',
+    createdAt: '2026-01-16T09:30:00Z',
+    updatedAt: '2026-01-16T09:30:00Z'
+  },
+  {
+    id: 'SLA-003',
+    ticketType: 'Phản ánh môi trường',
+    commitmentTime: 48,
+    reminderTime: 8,
+    escalationAction: 'Leo thang lên Ban Quản lý KCN',
+    status: 'inactive',
+    createdAt: '2026-01-17T10:00:00Z',
+    updatedAt: '2026-01-17T10:00:00Z'
+  }
+];
+
+export const MOCK_NOTIFICATION_TEMPLATES: NotificationTemplate[] = [
+  {
+    id: 'TMP-001',
+    name: 'Xác nhận tiếp nhận Ticket',
+    eventGroup: 'G2B Ticket',
+    channel: 'Email',
+    subject: 'Thông báo tiếp nhận yêu cầu [Ma_Ticket]',
+    content: 'Kính gửi [Ten_Doanh_Nghiep],\n\nYêu cầu của quý khách với mã số [Ma_Ticket] đã được tiếp nhận thành công vào lúc [Thoi_Gian]. Chúng tôi sẽ phản hồi trong vòng [SLA_Time].\n\nTrân trọng,\nBan Quản lý KCN.',
+    status: 'active',
+    variables: ['[Ten_Doanh_Nghiep]', '[Ma_Ticket]', '[Thoi_Gian]', '[SLA_Time]'],
+    createdAt: '2026-01-10T08:00:00Z',
+    updatedAt: '2026-01-10T08:00:00Z'
+  },
+  {
+    id: 'TMP-002',
+    name: 'Cảnh báo trễ hạn xử lý',
+    eventGroup: 'Hệ thống',
+    channel: 'SMS',
+    content: 'Canh bao: Ticket [Ma_Ticket] cua DN [Ten_Doanh_Nghiep] da qua han xu ly [SLA_Time]. Vui long kiem tra ngay.',
+    status: 'active',
+    variables: ['[Ma_Ticket]', '[Ten_Doanh_Nghiep]', '[SLA_Time]'],
+    createdAt: '2026-01-11T09:00:00Z',
+    updatedAt: '2026-01-11T09:00:00Z'
+  },
+  {
+    id: 'TMP-003',
+    name: 'Thông báo kết quả xử lý',
+    eventGroup: 'G2B Ticket',
+    channel: 'Push',
+    content: 'Yêu cầu [Ma_Ticket] của bạn đã có kết quả xử lý. Vui lòng nhấn để xem chi tiết.',
+    status: 'active',
+    variables: ['[Ma_Ticket]'],
+    createdAt: '2026-01-12T10:00:00Z',
+    updatedAt: '2026-01-12T10:00:00Z'
+  }
 ];
 
 export const MOCK_SYSTEM_CONFIG: SystemConfig = {
   appName: 'SmartIPM - Nền tảng Quản trị KCN Thông minh',
   logoUrl: 'https://smartipm.vn/logo.png',
   faviconUrl: 'https://smartipm.vn/favicon.ico',
-  supportEmail: 'support@smartipm.vn',
-  supportPhone: '1900 1234'
+  supportEmail: 'hotro@smartipm.vn',
+  supportPhone: '1900 6789',
+  emailConfig: {
+    smtpServer: 'smtp.gmail.com',
+    port: 587,
+    username: 'noreply.smartipm@gmail.com',
+    password: 'vsqp-zmxn-btlr-qwpk', // App Password example
+    encryption: 'TLS'
+  },
+  smsConfig: {
+    apiUrl: 'https://api.esms.vn/MainService.svc/json/SendMultipleMessage_V4_post_json',
+    apiKey: '', // Sẽ lấy từ .env
+    brandname: 'SMART_IPM'
+  },
+  parameters: {
+    maxUploadSizeMB: 50,
+    allowedFileFormats: ['.pdf', '.jpg', '.png', '.docx', '.xlsx', '.zip', '.rar'],
+    sessionTimeoutMinutes: 20,
+    maxLoginFailures: 5,
+    passwordPolicy: {
+      minLength: 8,
+      requireUppercase: true,
+      requireNumber: true,
+      requireSpecialChar: true
+    }
+  }
 };
 
 export const MOCK_ZONES: IndustrialZone[] = [
@@ -400,15 +1921,16 @@ export const MOCK_ZONES: IndustrialZone[] = [
   },
   {
     id: '3',
-    ten_kcn: 'KCN Việt Hưng',
+    ten_kcn: 'Ví dụ KCN Việt Hưng',
     ma_kcn: 'KCN_VIET_HUNG',
+    is_example: true,
     toa_do: { lat: 20.9850, lng: 107.0150 },
     tong_dien_tich_ha: 300,
     dien_tich_trong_ha: 80,
     ds_nha_dau_tu: ['Thành Công Group', 'Skoda Auto'],
     last_updated: new Date().toISOString(),
-    huyen_thi_xa: 'Hạ Long',
-    tinh_thanh: 'Quảng Ninh',
+    huyen_thi_xa: 'Từ Sơn',
+    tinh_thanh: 'Bắc Ninh',
     trang_thai: 'implementing',
     chu_dau_tu: 'Công ty CP Phát triển KCN Việt Hưng',
     management_unit: 'Ban Quản lý KCN Việt Hưng',
@@ -444,10 +1966,9 @@ export const MOCK_ZONES: IndustrialZone[] = [
     dien_tich_trong_ha: 500,
     ds_nha_dau_tu: ['Jinko Solar', 'Amata Group'],
     last_updated: new Date().toISOString(),
-    huyen_thi_xa: 'Quảng Yên',
-    tinh_thanh: 'Quảng Ninh',
+    huyen_thi_xa: 'Bến Cát',
+    tinh_thanh: 'Bình Dương',
     trang_thai: 'active',
-    chu_dau_tu: 'Công ty CP Amata Hạ Long',
     management_unit: 'Ban Quản lý KCN Sông Khoai',
     email: 'info@amata.com',
     phone: '0203 3888 999',
@@ -467,10 +1988,9 @@ export const MOCK_ZONES: IndustrialZone[] = [
     dien_tich_trong_ha: 15,
     ds_nha_dau_tu: ['Foxconn', 'Bumjin Electronics'],
     last_updated: new Date().toISOString(),
-    huyen_thi_xa: 'Quảng Yên',
-    tinh_thanh: 'Quảng Ninh',
+    huyen_thi_xa: 'Long Thành',
+    tinh_thanh: 'Đồng Nai',
     trang_thai: 'suspended',
-    chu_dau_tu: 'Tổng Công ty Viglacera - CTCP',
     management_unit: 'Ban Quản lý KCN Đông Mai',
     email: 'info@viglacera.com.vn',
     phone: '0203 3555 666',
@@ -479,6 +1999,104 @@ export const MOCK_ZONES: IndustrialZone[] = [
     ha_tang_ky_thuat: ['Trạm biến áp 110kV', 'Nhà máy nước 10.000m3/ngày'],
     nganh_nghe_thu_hut: ['Điện tử', 'Cơ khí', 'Vật liệu xây dựng cao cấp'],
     vi_tri_dia_ly: 'Nằm tại TX. Quảng Yên, tiếp giáp Quốc lộ 18.',
+    units: []
+  },
+  {
+    id: 'chua-so-hoa',
+    ten_kcn: 'KCN Chưa Số Hóa',
+    ma_kcn: 'KCN_CHUA_SO_HOA',
+    tong_dien_tich_ha: 100,
+    dien_tich_trong_ha: 100,
+    ds_nha_dau_tu: [],
+    last_updated: new Date().toISOString(),
+    huyen_thi_xa: 'Ba Chẽ',
+    tinh_thanh: 'Quảng Ninh',
+    trang_thai: 'draft',
+    chu_dau_tu: 'UBND Huyện Ba Chẽ',
+    management_unit: 'Ban Quản lý KCN Ba Chẽ',
+    email: 'bql@bache.vn',
+    phone: '0203 3123 456',
+    logo_url: 'https://picsum.photos/seed/bachelogo/100/100',
+    nam_thanh_lap: 2025,
+    ha_tang_ky_thuat: [],
+    nganh_nghe_thu_hut: [],
+    vi_tri_dia_ly: 'Khu vực miền núi huyện Ba Chẽ.',
+    compliance_score: 100,
+    violations: [],
+    licenses: [],
+    field_photos: [],
+    units: []
+  },
+  {
+    id: '7',
+    ten_kcn: 'KCN VSIP Hải Phòng',
+    ma_kcn: 'KCN_VSIP_HP',
+    toa_do: { lat: 20.9150, lng: 106.6850 },
+    tong_dien_tich_ha: 1600,
+    dien_tich_trong_ha: 300,
+    ds_nha_dau_tu: ['Kyocera', 'Fuji Xerox'],
+    last_updated: new Date().toISOString(),
+    huyen_thi_xa: 'Thủy Nguyên',
+    tinh_thanh: 'Hải Phòng',
+    trang_thai: 'active',
+    chu_dau_tu: 'Công ty TNHH VSIP Hải Phòng',
+    management_unit: 'Ban Quản lý KCN VSIP HP',
+    email: 'info@vsip.com.vn',
+    phone: '0225 3959 888',
+    logo_url: 'https://picsum.photos/seed/vsiplogo/100/100',
+    nam_thanh_lap: 2010,
+    ha_tang_ky_thuat: ['Hạ tầng chuẩn Singapore', 'Trạm biến áp 110kV'],
+    nganh_nghe_thu_hut: ['Công nghệ cao', 'Cơ khí chính xác', 'Điện tử'],
+    vi_tri_dia_ly: 'Nằm tại huyện Thủy Nguyên, TP. Hải Phòng.',
+    units: []
+  },
+  {
+    id: '8',
+    ten_kcn: 'KCN Yên Phong I',
+    ma_kcn: 'KCN_YEN_PHONG_1',
+    toa_do: { lat: 21.1850, lng: 105.9850 },
+    tong_dien_tich_ha: 658,
+    dien_tich_trong_ha: 50,
+    ds_nha_dau_tu: ['Samsung Display', 'Samsung SDI'],
+    last_updated: new Date().toISOString(),
+    huyen_thi_xa: 'Yên Phong',
+    tinh_thanh: 'Bắc Ninh',
+    trang_thai: 'active',
+    chu_dau_tu: 'Tổng Công ty Viglacera - CTCP',
+    management_unit: 'Ban Quản lý KCN Yên Phong',
+    email: 'info@viglacera.com.vn',
+    phone: '0222 3888 666',
+    logo_url: 'https://picsum.photos/seed/yenphonglogo/100/100',
+    nam_thanh_lap: 2005,
+    ha_tang_ky_thuat: ['Hạ tầng đồng bộ', 'Trạm biến áp 110kV'],
+    nganh_nghe_thu_hut: ['Điện tử', 'Công nghiệp phụ trợ'],
+    vi_tri_dia_ly: 'Nằm tại huyện Yên Phong, Tỉnh Bắc Ninh.',
+    units: []
+  },
+  {
+    id: 'zone-aaaa',
+    ten_kcn: 'KCN AAAA (Chưa số hóa)',
+    ma_kcn: 'KCN_AAAA',
+    tong_dien_tich_ha: 100,
+    dien_tich_trong_ha: 100,
+    ds_nha_dau_tu: [],
+    last_updated: new Date().toISOString(),
+    huyen_thi_xa: 'Hải Hà',
+    tinh_thanh: 'Quảng Ninh',
+    trang_thai: 'draft',
+    chu_dau_tu: 'Công ty Đầu tư AAAA',
+    management_unit: 'Ban Quản lý KCN AAAA',
+    email: 'contact@aaaa.vn',
+    phone: '0909999999',
+    logo_url: 'https://picsum.photos/seed/aaaalogo/100/100',
+    nam_thanh_lap: 2026,
+    ha_tang_ky_thuat: [],
+    nganh_nghe_thu_hut: [],
+    vi_tri_dia_ly: 'Chưa xác định vị trí chính xác.',
+    compliance_score: 100,
+    violations: [],
+    licenses: [],
+    field_photos: [],
     units: []
   }
 ];
@@ -501,6 +2119,20 @@ export const MOCK_LAND_PLOTS: LandPlot[] = [
     compliance_score: 95,
     field_photos: [
       { url: 'https://picsum.photos/seed/plot1/800/600', caption: 'Nhà máy Samsung A1-01', date: '2026-02-15' }
+    ],
+    last_updated: '2026-03-20T10:00:00Z',
+    leaseHistory: [
+      {
+        id: 'c1',
+        enterpriseId: 'e1',
+        enterpriseName: 'Samsung Electronics',
+        contractNumber: 'HD-2024-001',
+        startDate: '2024-01-01',
+        endDate: '2074-01-01',
+        actualArea: 15.5,
+        status: 'active',
+        createdAt: '2024-01-01T08:00:00Z'
+      }
     ]
   },
   {
@@ -508,16 +2140,31 @@ export const MOCK_LAND_PLOTS: LandPlot[] = [
     zoneId: '1',
     code: 'A1-02',
     area_ha: 12.0,
-    status: 'ready',
+    status: 'leased',
     boundary: [
       [20.940, 106.815],
       [20.940, 106.820],
       [20.935, 106.820],
       [20.935, 106.815]
     ],
-    usage_type: 'Đất công nghiệp',
+    owner: 'Foxconn',
+    usage_type: 'Sản xuất linh kiện',
     field_photos: [
-      { url: 'https://picsum.photos/seed/plot2/800/600', caption: 'Lô đất trống A1-02', date: '2026-03-01' }
+      { url: 'https://picsum.photos/seed/plot2/800/600', caption: 'Lô đất Foxconn A1-02', date: '2026-03-01' }
+    ],
+    last_updated: '2026-03-20T10:00:00Z',
+    leaseHistory: [
+      {
+        id: 'c2',
+        enterpriseId: 'e2',
+        enterpriseName: 'Tập đoàn Khoa học Kỹ thuật Hồng Hải (Foxconn)',
+        contractNumber: 'HD-2024-002',
+        startDate: '2024-02-15',
+        endDate: '2074-02-15',
+        actualArea: 12.0,
+        status: 'active',
+        createdAt: '2024-02-15T09:00:00Z'
+      }
     ]
   },
   {
@@ -525,7 +2172,7 @@ export const MOCK_LAND_PLOTS: LandPlot[] = [
     zoneId: '4',
     code: 'SK-01',
     area_ha: 25.0,
-    status: 'negotiating',
+    status: 'leased',
     boundary: [
       [20.960, 106.830],
       [20.960, 106.840],
@@ -534,7 +2181,547 @@ export const MOCK_LAND_PLOTS: LandPlot[] = [
     ],
     owner: 'Jinko Solar',
     usage_type: 'Năng lượng tái tạo',
-    compliance_score: 88
+    compliance_score: 88,
+    last_updated: '2026-03-20T10:00:00Z',
+    leaseHistory: [
+      {
+        id: 'c11',
+        enterpriseId: 'e6',
+        enterpriseName: 'Công ty TNHH Jinko Solar Việt Nam',
+        contractNumber: 'HD-2024-SK01',
+        startDate: '2024-03-01',
+        endDate: '2074-03-01',
+        actualArea: 25.0,
+        status: 'active',
+        createdAt: '2024-03-01T10:00:00Z'
+      }
+    ]
+  },
+  {
+    id: 'lp4',
+    zoneId: '1',
+    code: 'A1-03',
+    area_ha: 8.5,
+    status: 'clearance',
+    boundary: [
+      [20.935, 106.805],
+      [20.935, 106.815],
+      [20.930, 106.815],
+      [20.930, 106.805]
+    ],
+    usage_type: 'Đất công nghiệp',
+    last_updated: '2026-03-20T10:00:00Z'
+  },
+  {
+    id: 'lp5',
+    zoneId: '2',
+    code: 'VH-01',
+    area_ha: 20.0,
+    status: 'leased',
+    boundary: [
+      [20.985, 107.010],
+      [20.985, 107.020],
+      [20.980, 107.020],
+      [20.980, 107.010]
+    ],
+    owner: 'Skoda Auto',
+    usage_type: 'Sản xuất ô tô',
+    compliance_score: 92,
+    last_updated: '2026-03-20T10:00:00Z',
+    leaseHistory: [
+      {
+        id: 'c2',
+        enterpriseId: 'e9',
+        enterpriseName: 'Công ty TNHH Skoda Việt Nam',
+        contractNumber: 'HD-2025-045',
+        startDate: '2025-06-01',
+        endDate: '2075-06-01',
+        actualArea: 20.0,
+        status: 'active',
+        createdAt: '2025-06-01T09:00:00Z'
+      }
+    ]
+  },
+  {
+    id: 'lp6',
+    zoneId: '2',
+    code: 'VH-02',
+    area_ha: 15.0,
+    status: 'ready',
+    boundary: [
+      [20.980, 107.010],
+      [20.980, 107.020],
+      [20.975, 107.020],
+      [20.975, 107.010]
+    ],
+    usage_type: 'Đất công nghiệp',
+    last_updated: '2026-03-20T10:00:00Z'
+  },
+  {
+    id: 'lp7',
+    zoneId: '3',
+    code: 'TH-01',
+    area_ha: 40.0,
+    status: 'leased',
+    boundary: [
+      [21.460, 107.750],
+      [21.460, 107.765],
+      [21.450, 107.765],
+      [21.450, 107.750]
+    ],
+    owner: 'Texhong Textile',
+    usage_type: 'Dệt may',
+    compliance_score: 85,
+    last_updated: '2026-03-20T10:00:00Z',
+    leaseHistory: [
+      {
+        id: 'c3',
+        enterpriseId: 'e10',
+        enterpriseName: 'Công ty CP Sợi Texhong Textile',
+        contractNumber: 'HD-2023-088',
+        startDate: '2023-03-15',
+        endDate: '2073-03-15',
+        actualArea: 40.0,
+        status: 'active',
+        createdAt: '2023-03-15T10:00:00Z'
+      }
+    ]
+  },
+  {
+    id: 'lp8',
+    zoneId: '3',
+    code: 'TH-02',
+    area_ha: 30.0,
+    status: 'planning',
+    boundary: [
+      [21.450, 107.750],
+      [21.450, 107.765],
+      [21.440, 107.765],
+      [21.440, 107.750]
+    ],
+    usage_type: 'Đất công nghiệp',
+    last_updated: '2026-03-20T10:00:00Z'
+  },
+  {
+    id: 'lp9',
+    zoneId: '4',
+    code: 'SK-02',
+    area_ha: 18.0,
+    status: 'ready',
+    boundary: [
+      [20.950, 106.830],
+      [20.950, 106.840],
+      [20.945, 106.840],
+      [20.945, 106.830]
+    ],
+    usage_type: 'Đất công nghiệp',
+    last_updated: '2026-03-20T10:00:00Z'
+  },
+  {
+    id: 'lp10',
+    zoneId: '5',
+    code: 'DM-01',
+    area_ha: 10.0,
+    status: 'leased',
+    boundary: [
+      [21.025, 106.880],
+      [21.025, 106.890],
+      [21.020, 106.890],
+      [21.020, 106.880]
+    ],
+    owner: 'Foxconn',
+    usage_type: 'Lắp ráp điện tử',
+    compliance_score: 98,
+    last_updated: '2026-03-20T10:00:00Z',
+    leaseHistory: [
+      {
+        id: 'c4',
+        enterpriseId: 'e2',
+        enterpriseName: 'Foxconn',
+        contractNumber: 'HD-2024-112',
+        startDate: '2024-05-20',
+        endDate: '2074-05-20',
+        actualArea: 10.0,
+        status: 'active',
+        createdAt: '2024-05-20T11:00:00Z'
+      }
+    ]
+  },
+  {
+    id: 'lp11',
+    zoneId: '5',
+    code: 'DM-02',
+    area_ha: 5.0,
+    status: 'ready',
+    boundary: [
+      [21.020, 106.880],
+      [21.020, 106.890],
+      [21.015, 106.890],
+      [21.015, 106.880]
+    ],
+    usage_type: 'Đất công nghiệp',
+    last_updated: '2026-03-20T10:00:00Z'
+  },
+  {
+    id: 'lp12',
+    zoneId: '1',
+    code: 'A2-02',
+    area_ha: 22.5,
+    status: 'leased',
+    boundary: [
+      [20.930, 106.815],
+      [20.930, 106.825],
+      [20.925, 106.825],
+      [20.925, 106.815]
+    ],
+    owner: 'Samsung Electronics',
+    usage_type: 'Sản xuất điện tử',
+    last_updated: '2026-03-24T08:00:00Z',
+    leaseHistory: [
+      {
+        id: 'c12',
+        enterpriseId: 'e1',
+        enterpriseName: 'Công ty TNHH Samsung Electronics Việt Nam',
+        contractNumber: 'HD-2024-002',
+        startDate: '2024-06-01',
+        endDate: '2074-06-01',
+        actualArea: 22.5,
+        status: 'active',
+        createdAt: '2024-06-01T10:00:00Z'
+      }
+    ]
+  },
+  {
+    id: 'lp13',
+    zoneId: '2',
+    code: 'HH-02',
+    area_ha: 15.0,
+    status: 'negotiating',
+    boundary: [
+      [20.975, 107.010],
+      [20.975, 107.020],
+      [20.970, 107.020],
+      [20.970, 107.010]
+    ],
+    owner: 'Pegatron',
+    usage_type: 'Linh kiện điện tử',
+    last_updated: '2026-03-24T09:30:00Z'
+  },
+  {
+    id: 'lp14',
+    zoneId: '3',
+    code: 'VH-03',
+    area_ha: 12.0,
+    status: 'clearance',
+    boundary: [
+      [21.440, 107.750],
+      [21.440, 107.765],
+      [21.435, 107.765],
+      [21.435, 107.750]
+    ],
+    usage_type: 'Đất công nghiệp',
+    last_updated: '2026-03-24T10:00:00Z'
+  },
+  {
+    id: 'lp15',
+    zoneId: '4',
+    code: 'SK-03',
+    area_ha: 35.0,
+    status: 'leased',
+    boundary: [
+      [20.945, 106.830],
+      [20.945, 106.840],
+      [20.940, 106.840],
+      [20.940, 106.830]
+    ],
+    owner: 'Jinko Solar',
+    usage_type: 'Tấm pin năng lượng',
+    compliance_score: 94,
+    last_updated: '2026-03-24T11:00:00Z',
+    leaseHistory: [
+      {
+        id: 'c5',
+        enterpriseId: 'e6',
+        enterpriseName: 'Công ty TNHH Jinko Solar Việt Nam',
+        contractNumber: 'HD-2024-556',
+        startDate: '2024-06-01',
+        endDate: '2074-06-01',
+        actualArea: 35.0,
+        status: 'active',
+        createdAt: '2024-06-01T14:00:00Z'
+      }
+    ]
+  },
+  {
+    id: 'lp16',
+    zoneId: '5',
+    code: 'DM-03',
+    area_ha: 8.0,
+    status: 'ready',
+    boundary: [
+      [21.015, 106.880],
+      [21.015, 106.890],
+      [21.010, 106.890],
+      [21.010, 106.880]
+    ],
+    usage_type: 'Đất công nghiệp',
+    last_updated: '2026-03-24T13:00:00Z'
+  },
+  {
+    id: 'lp17',
+    zoneId: '1',
+    code: 'A3-01',
+    area_ha: 10.0,
+    status: 'planning',
+    boundary: [
+      [20.925, 106.815],
+      [20.925, 106.825],
+      [20.920, 106.825],
+      [20.920, 106.815]
+    ],
+    usage_type: 'Đất hạ tầng',
+    last_updated: '2026-03-24T14:00:00Z'
+  },
+  {
+    id: 'lp18',
+    zoneId: '2',
+    code: 'HH-03',
+    area_ha: 25.0,
+    status: 'ready',
+    boundary: [
+      [20.970, 107.010],
+      [20.970, 107.020],
+      [20.965, 107.020],
+      [20.965, 107.010]
+    ],
+    usage_type: 'Đất công nghiệp',
+    last_updated: '2026-03-24T15:00:00Z'
+  },
+  {
+    id: 'lp19',
+    zoneId: '3',
+    code: 'VH-04',
+    area_ha: 14.5,
+    status: 'leased',
+    boundary: [
+      [21.435, 107.750],
+      [21.435, 107.765],
+      [21.430, 107.765],
+      [21.430, 107.750]
+    ],
+    owner: 'Thành Công Group',
+    usage_type: 'Sản xuất ô tô',
+    compliance_score: 90,
+    last_updated: '2026-03-24T16:00:00Z',
+    leaseHistory: [
+      {
+        id: 'c6',
+        enterpriseId: 'e7',
+        enterpriseName: 'Công ty CP Tập đoàn Thành Công',
+        contractNumber: 'HD-2024-778',
+        startDate: '2024-07-15',
+        endDate: '2074-07-15',
+        actualArea: 14.5,
+        status: 'active',
+        createdAt: '2024-07-15T10:00:00Z'
+      }
+    ]
+  },
+  {
+    id: 'lp20',
+    zoneId: '4',
+    code: 'SK-04',
+    area_ha: 20.0,
+    status: 'ready',
+    boundary: [
+      [20.940, 106.830],
+      [20.940, 106.840],
+      [20.935, 106.840],
+      [20.935, 106.830]
+    ],
+    usage_type: 'Đất công nghiệp',
+    last_updated: '2026-03-24T17:00:00Z'
+  },
+  {
+    id: 'lp21',
+    zoneId: '1',
+    code: 'A3-02',
+    area_ha: 14.5,
+    status: 'ready',
+    boundary: [
+      [20.920, 106.810],
+      [20.920, 106.820],
+      [20.915, 106.820],
+      [20.915, 106.810]
+    ],
+    usage_type: 'Đất công nghiệp',
+    last_updated: '2026-03-24T15:00:00Z'
+  },
+  {
+    id: 'lp22',
+    zoneId: '2',
+    code: 'HH-04',
+    area_ha: 8.0,
+    status: 'planning',
+    boundary: [
+      [20.965, 107.015],
+      [20.965, 107.025],
+      [20.960, 107.025],
+      [20.960, 107.015]
+    ],
+    usage_type: 'Đất công nghiệp',
+    last_updated: '2026-03-24T15:30:00Z'
+  },
+  {
+    id: 'lp23',
+    zoneId: '3',
+    code: 'VH-05',
+    area_ha: 20.0,
+    status: 'ready',
+    boundary: [
+      [21.430, 107.755],
+      [21.430, 107.770],
+      [21.425, 107.770],
+      [21.425, 107.755]
+    ],
+    usage_type: 'Đất công nghiệp',
+    last_updated: '2026-03-24T16:00:00Z'
+  },
+  {
+    id: 'lp24',
+    zoneId: '4',
+    code: 'SK-05',
+    area_ha: 18.2,
+    status: 'negotiating',
+    boundary: [
+      [20.935, 106.835],
+      [20.935, 106.845],
+      [20.930, 106.845],
+      [20.930, 106.835]
+    ],
+    owner: 'Samsung Display',
+    usage_type: 'Linh kiện điện tử',
+    last_updated: '2026-03-24T16:30:00Z'
+  },
+  {
+    id: 'lp25',
+    zoneId: '5',
+    code: 'DM-04',
+    area_ha: 12.5,
+    status: 'clearance',
+    boundary: [
+      [21.010, 106.885],
+      [21.010, 106.895],
+      [21.005, 106.895],
+      [21.005, 106.885]
+    ],
+    usage_type: 'Đất công nghiệp',
+    last_updated: '2026-03-24T17:00:00Z'
+  },
+  {
+    id: 'lp26',
+    zoneId: '1',
+    code: 'A3-03',
+    area_ha: 9.8,
+    status: 'leased',
+    boundary: [
+      [20.910, 106.815],
+      [20.910, 106.825],
+      [20.905, 106.825],
+      [20.905, 106.815]
+    ],
+    owner: 'Công ty May mặc ABC',
+    usage_type: 'Dệt may',
+    compliance_score: 88,
+    last_updated: '2026-03-24T17:30:00Z',
+    leaseHistory: [
+      {
+        id: 'c7',
+        enterpriseId: 'e7',
+        enterpriseName: 'Công ty May mặc ABC',
+        contractNumber: 'HD-2025-001',
+        startDate: '2025-01-15',
+        endDate: '2075-01-15',
+        actualArea: 9.8,
+        status: 'active',
+        createdAt: '2025-01-15T09:00:00Z'
+      }
+    ]
+  },
+  {
+    id: 'lp27',
+    zoneId: '2',
+    code: 'HH-05',
+    area_ha: 25.0,
+    status: 'ready',
+    boundary: [
+      [20.955, 107.020],
+      [20.955, 107.035],
+      [20.950, 107.035],
+      [20.950, 107.020]
+    ],
+    usage_type: 'Đất công nghiệp',
+    last_updated: '2026-03-24T18:00:00Z'
+  },
+  {
+    id: 'lp28',
+    zoneId: '3',
+    code: 'VH-06',
+    area_ha: 15.5,
+    status: 'leased',
+    boundary: [
+      [21.420, 107.760],
+      [21.420, 107.775],
+      [21.415, 107.775],
+      [21.415, 107.760]
+    ],
+    owner: 'Logistics Global',
+    usage_type: 'Kho bãi',
+    compliance_score: 92,
+    last_updated: '2026-03-24T18:30:00Z',
+    leaseHistory: [
+      {
+        id: 'c8',
+        enterpriseId: 'e8',
+        enterpriseName: 'Logistics Global JSC',
+        contractNumber: 'HD-2024-999',
+        startDate: '2024-11-01',
+        endDate: '2074-11-01',
+        actualArea: 15.5,
+        status: 'active',
+        createdAt: '2024-11-01T10:00:00Z'
+      }
+    ]
+  },
+  {
+    id: 'lp29',
+    zoneId: '4',
+    code: 'SK-06',
+    area_ha: 40.0,
+    status: 'planning',
+    boundary: [
+      [20.925, 106.840],
+      [20.925, 106.855],
+      [20.920, 106.855],
+      [20.920, 106.840]
+    ],
+    usage_type: 'Đất công nghiệp',
+    last_updated: '2026-03-24T19:00:00Z'
+  },
+  {
+    id: 'lp30',
+    zoneId: '5',
+    code: 'DM-05',
+    area_ha: 7.5,
+    status: 'ready',
+    boundary: [
+      [21.000, 106.890],
+      [21.000, 106.900],
+      [20.995, 106.900],
+      [20.995, 106.890]
+    ],
+    usage_type: 'Đất công nghiệp',
+    last_updated: '2026-03-24T19:30:00Z'
   }
 ];
 
@@ -617,4 +2804,152 @@ export const G2B_STATUS_DATA = [
   { name: 'Thủ tục', processing: 45, completed: 15 },
   { name: 'Hạ tầng', processing: 30, completed: 5 },
   { name: 'Môi trường', processing: 20, completed: 10 },
+];
+
+export const MOCK_AUDIT_LOGS: AuditLog[] = [
+  {
+    id: 'audit-1',
+    userId: 'admin@deepc.vn',
+    userName: 'Admin Hệ thống',
+    action: 'LOGIN',
+    details: 'Đăng nhập hệ thống thành công',
+    timestamp: '2024-03-28T08:00:00Z',
+    module: 'auth',
+    ipAddress: '192.168.1.1',
+    priority: 'LOW',
+    recordId: '0'
+  },
+  {
+    id: 'audit-2',
+    userId: 'nguyenminhkien220504@gmail.com',
+    userName: 'Nguyễn Minh Kiên',
+    action: 'CREATE_FOLDER',
+    details: 'Tạo thư mục "Hồ sơ pháp lý KCN"',
+    timestamp: '2024-03-28T08:15:00Z',
+    module: 'ocr',
+    ipAddress: '192.168.1.45',
+    priority: 'MEDIUM',
+    recordId: '0'
+  }
+];
+
+export const PERMISSION_GROUPS = [
+  {
+    id: 'enterprises',
+    name: 'QUẢN LÝ DOANH NGHIỆP',
+    permissions: [
+      { key: 'view', label: 'Xem danh sách' },
+      { key: 'create', label: 'Thêm mới' },
+      { key: 'edit', label: 'Sửa thông tin' },
+      { key: 'delete', label: 'Xóa' },
+    ]
+  },
+  {
+    id: 'legal',
+    name: 'HỒ SƠ PHÁP LÝ',
+    permissions: [
+      { key: 'view', label: 'Xem hồ sơ' },
+      { key: 'create', label: 'Tải lên' },
+      { key: 'edit', label: 'Duyệt hồ sơ' },
+      { key: 'delete', label: 'OCR' },
+    ]
+  },
+  {
+    id: 'infrastructure',
+    name: 'HẠ TẦNG KỸ THUẬT',
+    permissions: [
+      { key: 'view', label: 'Xem bản đồ' },
+      { key: 'create', label: 'Cập nhật trạng thái' },
+      { key: 'edit', label: 'Báo cáo sự cố' },
+    ]
+  },
+  {
+    id: 'system_admin',
+    name: 'HỆ THỐNG',
+    permissions: [
+      { key: 'view', label: 'Cấu hình' },
+      { key: 'create', label: 'Quản lý người dùng' },
+      { key: 'edit', label: 'Xem Audit Log' },
+    ]
+  },
+  {
+    id: 'dashboard',
+    name: 'TỔNG QUAN',
+    permissions: [
+      { key: 'view', label: 'Xem dashboard' },
+      { key: 'export', label: 'Xuất báo cáo' },
+    ]
+  },
+  {
+    id: 'industrial_zones',
+    name: 'QUẢN LÝ KCN',
+    permissions: [
+      { key: 'view', label: 'Xem danh sách' },
+      { key: 'create', label: 'Thêm mới' },
+      { key: 'edit', label: 'Sửa thông tin' },
+      { key: 'delete', label: 'Xóa' },
+    ]
+  },
+  {
+    id: 'bi',
+    name: 'BÁO CÁO BI',
+    permissions: [
+      { key: 'view', label: 'Xem báo cáo' },
+      { key: 'create', label: 'Tạo báo cáo' },
+      { key: 'edit', label: 'Sửa báo cáo' },
+      { key: 'delete', label: 'Xóa báo cáo' },
+      { key: 'export', label: 'Xuất báo cáo' },
+    ]
+  },
+  {
+    id: 'environment',
+    name: 'QUẢN LÝ MÔI TRƯỜNG',
+    permissions: [
+      { key: 'view', label: 'Xem chỉ số' },
+      { key: 'create', label: 'Cập nhật chỉ số' },
+      { key: 'edit', label: 'Cấu hình ngưỡng' },
+      { key: 'export', label: 'Xuất báo cáo' },
+    ]
+  },
+  {
+    id: 'g2b',
+    name: 'DỊCH VỤ CÔNG G2B',
+    permissions: [
+      { key: 'view', label: 'Xem hồ sơ' },
+      { key: 'create', label: 'Tạo hồ sơ' },
+      { key: 'edit', label: 'Duyệt hồ sơ' },
+      { key: 'export', label: 'Xuất báo cáo' },
+    ]
+  },
+  {
+    id: 'map',
+    name: 'BẢN ĐỒ GIS',
+    permissions: [
+      { key: 'view', label: 'Xem bản đồ' },
+      { key: 'edit', label: 'Cập nhật tọa độ' },
+    ]
+  },
+  {
+    id: 'safety',
+    name: 'AN TOÀN & SỰ CỐ',
+    permissions: [
+      { key: 'view', label: 'Xem sự cố' },
+      { key: 'create', label: 'Báo cáo sự cố' },
+      { key: 'edit', label: 'Xử lý sự cố' },
+    ]
+  },
+  {
+    id: 'chatbot',
+    name: 'AI CHATBOT',
+    permissions: [
+      { key: 'view', label: 'Sử dụng chatbot' },
+    ]
+  },
+  {
+    id: 'ocr',
+    name: 'AI OCR',
+    permissions: [
+      { key: 'view', label: 'Sử dụng OCR' },
+    ]
+  }
 ];

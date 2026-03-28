@@ -1,6 +1,6 @@
 {
-  "name": "GIS Industrial Zone Manager",
-  "description": "Hệ thống quản lý khu công nghiệp cấp tỉnh dựa trên bản đồ GIS, hỗ trợ giám sát và báo cáo tổng quan.",
+  "name": "Hệ thống quản lý KCN/CCN",
+  "description": "Bản Mockup để tester và dev có thể dựa vào hoàn thành công việc - Các tính năng sẽ được được bổ sung dần",
   "requestFramePermissions": [
     "geolocation"
   ]

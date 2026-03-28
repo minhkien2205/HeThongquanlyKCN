@@ -425,7 +425,7 @@ export const SettingsPage: React.FC = () => {
   return (
     <div className="p-8 max-w-5xl mx-auto">
       <div className="mb-8">
-        <h1 className="text-3xl font-black text-slate-900 tracking-tighter font-serif italic">Cài đặt hệ thống</h1>
+        <h1 className="text-[26px] font-black text-slate-900 tracking-tighter font-verdana italic">Cài đặt hệ thống</h1>
         <p className="text-slate-500 font-medium">Cá nhân hóa trải nghiệm và quản lý bảo mật tài khoản</p>
       </div>
 
