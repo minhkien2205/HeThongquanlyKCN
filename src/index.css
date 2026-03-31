@@ -7,6 +7,13 @@
 }
 
 @layer base {
+  @keyframes blink-red {
+    0%, 100% { opacity: 1; transform: scale(1); }
+    50% { opacity: 0.6; transform: scale(1.1); box-shadow: 0 0 20px rgba(220, 38, 38, 0.8); }
+  }
+  .animate-blink-red {
+    animation: blink-red 1s infinite;
+  }
   .custom-scrollbar::-webkit-scrollbar {
     width: 4px;
   }

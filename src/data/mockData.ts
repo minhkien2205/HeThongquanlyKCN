@@ -879,10 +879,12 @@ export const MOCK_ENTERPRISES: Enterprise[] = [
     openTicketsCount: 2,
     licenses: [
       { id: 'l1', type: 'Giấy phép PCCC', number: 'PCCC-2023-001', issueDate: '2023-01-01', expiryDate: '2026-04-01', issuer: 'Cục Cảnh sát PCCC', status: 'expiring' },
-      { id: 'l2', type: 'Giấy phép Môi trường', number: 'MT-2022-045', issueDate: '2022-05-10', expiryDate: '2027-05-10', issuer: 'Bộ Tài nguyên & Môi trường', status: 'valid' }
+      { id: 'l2', type: 'Giấy phép Môi trường', number: 'MT-2022-045', issueDate: '2022-05-10', expiryDate: '2027-05-10', issuer: 'Bộ Tài nguyên & Môi trường', status: 'valid' },
+      { id: 'l3', type: 'Giấy chứng nhận đầu tư', number: 'IRC-2008-001', issueDate: '2008-03-25', expiryDate: '2058-03-25', issuer: 'Ban Quản lý KCN', status: 'valid' }
     ],
     violations: [
-      { id: 'v1', title: 'Báo cáo lao động trễ hạn Quý 4/2025', severity: 'medium', date: '2026-01-15', status: 'open' }
+      { id: 'v1', title: 'Báo cáo lao động trễ hạn Quý 4/2025', severity: 'medium', date: '2026-01-15', status: 'open' },
+      { id: 'v2', title: 'Vi phạm quy định xả thải nhẹ', severity: 'low', date: '2025-11-20', status: 'closed' }
     ],
     createdAt: '2024-01-15',
     updatedAt: '2024-01-15'
@@ -915,7 +917,9 @@ export const MOCK_ENTERPRISES: Enterprise[] = [
     hotline: '0222 3634 188',
     lateReportsCount: 0,
     openTicketsCount: 0,
-    licenses: [],
+    licenses: [
+      { id: 'l4', type: 'Giấy phép xây dựng', number: 'GPXD-2010-088', issueDate: '2010-06-01', expiryDate: '2011-06-01', issuer: 'Sở Xây dựng', status: 'valid' }
+    ],
     violations: [],
     createdAt: '2024-02-20',
     updatedAt: '2024-02-20'
@@ -948,7 +952,9 @@ export const MOCK_ENTERPRISES: Enterprise[] = [
     hotline: '0225 3260 123',
     lateReportsCount: 0,
     openTicketsCount: 1,
-    licenses: [],
+    licenses: [
+      { id: 'l5', type: 'Giấy phép lao động cho người nước ngoài', number: 'GPLĐ-2023-555', issueDate: '2023-08-10', expiryDate: '2025-08-10', issuer: 'Sở LĐ-TB&XH', status: 'valid' }
+    ],
     violations: [],
     createdAt: '2024-03-01',
     updatedAt: '2024-03-01'
@@ -1046,11 +1052,50 @@ export const MOCK_ENTERPRISES: Enterprise[] = [
     email: 'solar@jinko.com.vn',
     hotline: '0203 3888 999',
     lateReportsCount: 0,
-    openTicketsCount: 0,
-    licenses: [],
-    violations: [],
+    openTicketsCount: 1,
+    licenses: [
+      { id: 'l7', type: 'Giấy phép nhập khẩu thiết bị', number: 'NK-2024-112', issueDate: '2024-02-15', expiryDate: '2025-02-15', issuer: 'Bộ Công Thương', status: 'valid' }
+    ],
+    violations: [
+      { id: 'v3', title: 'Chưa hoàn thành báo cáo giám sát môi trường định kỳ', severity: 'low', date: '2026-02-10', status: 'open' }
+    ],
     createdAt: '2024-05-12',
     updatedAt: '2024-05-12'
+  },
+  {
+    id: 'e8',
+    name: 'Công ty TNHH Skoda Việt Nam',
+    legalRepresentative: 'Martin Jahn',
+    taxCode: '0108901234',
+    industrialZoneId: '3',
+    industrialZoneName: 'KCN Việt Hưng',
+    industry: 'Sản xuất ô tô',
+    status: 'implementing',
+    capitalType: 'FDI',
+    nationality: 'Séc',
+    landArea: 35,
+    activeProjectsCount: 1,
+    activeLeaseContractsCount: 1,
+    ercNumber: '0108901234',
+    ercIssueDate: '2022-10-10',
+    ercIssuer: 'Sở KH&ĐT Quảng Ninh',
+    registeredCapitalVND: 18000000000000,
+    registeredCapitalUSD: 780000000,
+    laborVN: 800,
+    laborForeign: 40,
+    type: 'Công ty TNHH Hai thành viên trở lên',
+    position: 'Tổng Giám đốc',
+    headquarters: 'KCN Việt Hưng, Hạ Long, Quảng Ninh',
+    email: 'info@skoda-auto.vn',
+    hotline: '0203 3999 888',
+    lateReportsCount: 1,
+    openTicketsCount: 2,
+    licenses: [
+      { id: 'l8', type: 'Giấy phép xây dựng nhà máy lắp ráp', number: 'GPXD-2023-045', issueDate: '2023-05-20', expiryDate: '2025-05-20', issuer: 'Sở Xây dựng', status: 'valid' }
+    ],
+    violations: [],
+    createdAt: '2024-07-20',
+    updatedAt: '2024-07-20'
   },
   {
     id: 'e9',
@@ -1216,6 +1261,42 @@ export const MOCK_ENTERPRISES: Enterprise[] = [
     violations: [],
     createdAt: '2024-03-24',
     updatedAt: '2024-03-24'
+  },
+  {
+    id: 'e11',
+    name: 'Công ty Cổ phần Sữa Việt Nam (Vinamilk)',
+    legalRepresentative: 'Mai Kiều Liên',
+    taxCode: '0300588569',
+    industrialZoneId: '2',
+    industrialZoneName: 'KCN Texhong Hải Hà',
+    industry: 'Thực phẩm & Đồ uống',
+    status: 'active',
+    capitalType: 'DDI',
+    nationality: 'Việt Nam',
+    landArea: 15,
+    activeProjectsCount: 1,
+    activeLeaseContractsCount: 1,
+    ercNumber: '0300588569',
+    ercIssueDate: '2003-11-20',
+    ercIssuer: 'Sở KH&ĐT TP.HCM',
+    registeredCapitalVND: 20000000000000,
+    registeredCapitalUSD: 850000000,
+    laborVN: 2000,
+    laborForeign: 10,
+    type: 'Công ty Cổ phần',
+    position: 'Tổng Giám đốc',
+    headquarters: '10 Tân Trào, Phường Tân Phú, Quận 7, TP.HCM',
+    email: 'vinamilk@vinamilk.com.vn',
+    website: 'www.vinamilk.com.vn',
+    hotline: '1900 636 979',
+    lateReportsCount: 0,
+    openTicketsCount: 0,
+    licenses: [
+      { id: 'l6', type: 'Giấy chứng nhận ATVSTP', number: 'ATTP-2024-001', issueDate: '2024-01-01', expiryDate: '2027-01-01', issuer: 'Cục An toàn thực phẩm', status: 'valid' }
+    ],
+    violations: [],
+    createdAt: '2024-06-01',
+    updatedAt: '2024-06-01'
   }
 ];
 
@@ -1448,7 +1529,8 @@ export const MOCK_USERS: User[] = [
     dob: '1985-05-15',
     address: '123 Đường Hạ Long, TP. Hạ Long, Quảng Ninh',
     position: 'Trưởng phòng Công nghệ',
-    dataScope: 'Toàn hệ thống'
+    dataScope: 'Toàn hệ thống',
+    enterpriseId: 'e1'
   },
   { 
     id: '2', 
@@ -1496,6 +1578,7 @@ export const MOCK_USERS: User[] = [
     dob: '1992-03-25',
     address: '101 Đường 30/4, TX. Quảng Yên, Quảng Ninh',
     position: 'Kỹ sư Hạ tầng',
+    departmentId: 'ha_tang',
     dataScope: ['3', '4']
   },
   { 
@@ -1513,6 +1596,7 @@ export const MOCK_USERS: User[] = [
     dob: '1988-11-30',
     address: '202 Đường Hạ Long, TP. Hạ Long, Quảng Ninh',
     position: 'Chuyên viên Môi trường',
+    departmentId: 'moi_truong',
     dataScope: ['5']
   },
   { id: '6', username: 'hoa.le', fullName: 'Lê Thị Hoa', email: 'hoa.le@smartipm.vn', phone: '0906789012', role: 'Ban quản lý KCN/CCN', status: 'active', mfaEnabled: false, avatar: 'H' },
@@ -1533,8 +1617,21 @@ export const MOCK_USERS: User[] = [
   { id: '21', username: 'gia.huy', fullName: 'Nguyễn Gia Huy', email: 'gia.huy@smartipm.vn', phone: '0921234567', role: 'Chuyên viên chuyên ngành', status: 'active', mfaEnabled: false, avatar: 'G' },
   { id: '22', username: 'thanh.thao', fullName: 'Trần Thanh Thảo', email: 'thanh.thao@smartipm.vn', phone: '0922345678', role: 'Ban quản lý KCN/CCN', status: 'active', mfaEnabled: false, avatar: 'T' },
   { id: '23', username: 'investor.a', fullName: 'Nguyễn Văn Đầu Tư', email: 'investor.a@smartipm.vn', phone: '0923456789', role: 'Chủ đầu tư hạ tầng', status: 'active', mfaEnabled: true, avatar: 'I' },
-  { id: '24', username: 'enterprise.b', fullName: 'Lê Văn Doanh Nghiệp', email: 'enterprise.b@smartipm.vn', phone: '0924567890', role: 'Doanh nghiệp thứ cấp', status: 'active', mfaEnabled: false, avatar: 'E' },
+  { id: '24', username: 'enterprise.b', fullName: 'Nguyễn Văn A', email: 'enterprise.b@smartipm.vn', phone: '0924567890', role: 'Doanh nghiệp thứ cấp', status: 'active', mfaEnabled: false, avatar: 'A', enterpriseId: 'e1', position: 'Trưởng phòng Hành chính' },
   { id: '25', username: 'inspector.c', fullName: 'Phạm Văn Thanh Tra', email: 'inspector.c@smartipm.vn', phone: '0925678901', role: 'Thanh tra/kiểm tra', status: 'active', mfaEnabled: true, avatar: 'S' },
+  { 
+    id: 'kien.nguyen', 
+    username: 'kien.nguyen', 
+    fullName: 'Nguyễn Minh Kiên', 
+    email: 'nguyenminhkien220504@gmail.com', 
+    phone: '0987654321', 
+    role: 'Super Admin', 
+    status: 'active', 
+    mfaEnabled: true, 
+    avatar: 'K',
+    position: 'Super Admin',
+    dataScope: 'Toàn hệ thống'
+  },
 ];
 
 export const MOCK_PROJECTS: InvestmentProject[] = [
@@ -1690,6 +1787,54 @@ export const MOCK_PROJECTS: InvestmentProject[] = [
     status: 'operation',
     createdAt: '2024-06-18',
     updatedAt: '2024-06-18'
+  },
+  {
+    id: 'p11',
+    name: 'Dự án Nhà máy Sữa Vinamilk Hải Hà',
+    code: 'IRC-VNM-2024-011',
+    investorId: 'e11',
+    investorName: 'Công ty Cổ phần Sữa Việt Nam (Vinamilk)',
+    totalInvestmentVND: 5000,
+    totalInvestmentUSD: 215,
+    landAreaHa: 15,
+    industrialZoneId: '2',
+    industrialZoneName: 'KCN Texhong Hải Hà',
+    landPlotCode: 'HH-11',
+    status: 'operation',
+    createdAt: '2024-06-01',
+    updatedAt: '2024-06-01'
+  },
+  {
+    id: 'p8',
+    name: 'Nhà máy Sản xuất Ô tô Skoda',
+    code: 'IRC-SK-2024-008',
+    investorId: 'e8',
+    investorName: 'Công ty TNHH Skoda Việt Nam',
+    totalInvestmentVND: 18000,
+    totalInvestmentUSD: 780,
+    landAreaHa: 35,
+    industrialZoneId: '3',
+    industrialZoneName: 'KCN Việt Hưng',
+    landPlotCode: 'VH-08',
+    status: 'construction',
+    createdAt: '2024-07-20',
+    updatedAt: '2024-07-20'
+  },
+  {
+    id: 'p6',
+    name: 'Dự án Sản xuất Tấm pin Năng lượng Mặt trời Jinko',
+    code: 'IRC-JK-2024-006',
+    investorId: 'e6',
+    investorName: 'Công ty TNHH Jinko Solar Việt Nam',
+    totalInvestmentVND: 12000,
+    totalInvestmentUSD: 520,
+    landAreaHa: 25,
+    industrialZoneId: '4',
+    industrialZoneName: 'KCN Sông Khoai (Amata)',
+    landPlotCode: 'SK-06',
+    status: 'operation',
+    createdAt: '2024-05-12',
+    updatedAt: '2024-05-12'
   }
 ];
 
@@ -2738,32 +2883,198 @@ export const MOCK_GIS_POINTS: GISLayerPoint[] = [
 
 export const MOCK_TICKETS: TicketG2B[] = [
   {
-    id: '1',
+    id: 'T-2026-001',
     title: 'Đề nghị hỗ trợ thủ tục cấp phép xây dựng mở rộng xưởng',
-    company: 'Công ty TNHH Foxconn Việt Nam (Đông Mai)',
+    description: 'Chúng tôi dự kiến mở rộng xưởng sản xuất số 3 thêm 2000m2. Cần hướng dẫn chi tiết về hồ sơ và quy trình xin cấp phép xây dựng mới nhất theo quy định của BQL.',
+    companyId: 'e2',
+    companyName: 'Tập đoàn Khoa học Kỹ thuật Hồng Hải (Foxconn)',
     status: 'Đang xử lý',
-    date: '16/3/2026'
+    category: 'Hành chính',
+    priority: 'Cao',
+    date: '2026-03-16T08:30:00Z',
+    updatedAt: '2026-03-20T14:20:00Z',
+    attachments: [
+      { name: 'Sơ đồ mặt bằng dự kiến.pdf', url: '#', size: 1024 * 1024 * 2.5, type: 'application/pdf' }
+    ],
+    timeline: [
+      { status: 'Mới', date: '2026-03-16T08:30:00Z', note: 'Doanh nghiệp gửi yêu cầu hỗ trợ.' },
+      { status: 'Đang xử lý', date: '2026-03-17T09:15:00Z', note: 'Cán bộ BQL đã tiếp nhận và đang thẩm định hồ sơ sơ bộ.', user: 'Nguyễn Văn A' }
+    ],
+    messages: [
+      {
+        id: 'm1',
+        senderId: 'e2',
+        senderName: 'Đại diện Foxconn',
+        content: 'Chào BQL, chúng tôi đã gửi sơ đồ mặt bằng, nhờ BQL xem giúp các bước tiếp theo.',
+        timestamp: '2026-03-16T08:35:00Z',
+        isPublic: true
+      },
+      {
+        id: 'm2',
+        senderId: 'admin1',
+        senderName: 'Nguyễn Văn A',
+        content: 'Chào anh/chị, BQL đã nhận được yêu cầu. Chúng tôi đang kiểm tra sự phù hợp với quy hoạch chung của KCN. Sẽ phản hồi chi tiết trong 2 ngày tới.',
+        timestamp: '2026-03-17T09:20:00Z',
+        isPublic: true
+      }
+    ]
   },
   {
-    id: '2',
+    id: 'T-2026-002',
     title: 'Báo cáo sự cố mất điện khu vực lô B2',
-    company: 'Công ty TNHH Texhong Hải Hà',
-    status: 'Mới',
-    date: '16/3/2026'
-  },
-  {
-    id: '3',
-    title: 'Nộp báo cáo giám sát môi trường định kỳ Q1/2026',
-    company: 'Công ty TNHH Jinko Solar Việt Nam',
+    description: 'Từ 9h sáng nay, khu vực xưởng sản xuất tại lô B2 bị mất điện hoàn toàn. Đã kiểm tra trạm biến áp nội bộ không thấy vấn đề. Đề nghị BQL kiểm tra hạ tầng điện lưới KCN.',
+    companyId: 'e1',
+    companyName: 'Công ty TNHH Samsung Electronics Việt Nam',
     status: 'Hoàn thành',
-    date: '16/3/2026'
+    category: 'Hạ tầng',
+    priority: 'Khẩn cấp',
+    date: '2026-03-16T09:10:00Z',
+    updatedAt: '2026-03-16T11:30:00Z',
+    timeline: [
+      { status: 'Mới', date: '2026-03-16T09:10:00Z', note: 'Báo cáo sự cố khẩn cấp.' },
+      { status: 'Đang xử lý', date: '2026-03-16T09:25:00Z', note: 'Đội kỹ thuật hạ tầng đã xuống hiện trường.', user: 'Trần Văn B' },
+      { status: 'Hoàn thành', date: '2026-03-16T11:30:00Z', note: 'Đã khắc phục xong sự cố đứt cáp ngầm tại hố ga số 12. Điện đã được cấp lại.', user: 'Trần Văn B' }
+    ],
+    messages: [
+      {
+        id: 'm3',
+        senderId: 'e1',
+        senderName: 'Kỹ thuật Samsung',
+        content: 'Điện đã mất hơn 15p, ảnh hưởng dây chuyền SMT. Nhờ BQL xử lý gấp.',
+        timestamp: '2026-03-16T09:15:00Z',
+        isPublic: true
+      },
+      {
+        id: 'm_int_1',
+        senderId: 'admin1',
+        senderName: 'Nguyễn Văn A',
+        content: 'Đã liên hệ đội điện lực, họ đang kiểm tra trạm biến áp ngoài KCN.',
+        timestamp: '2026-03-16T09:20:00Z',
+        isPublic: false
+      }
+    ],
+    linkedWorkOrderId: 'WO-2026-001',
+    workOrderStatus: 'in_progress'
   },
   {
-    id: '4',
-    title: 'Xin gia hạn thời gian nộp hồ sơ PCCC',
-    company: 'Công ty TNHH Skoda Việt Nam',
-    status: 'Khác',
-    date: '16/3/2026'
+    id: 'T-2026-003',
+    title: 'Yêu cầu kiểm tra chỉ số xả thải định kỳ',
+    description: 'Đề nghị BQL cử cán bộ xuống lấy mẫu nước thải tại hố ga xả thải số 2 để kiểm tra các chỉ số trước khi nộp báo cáo ĐTM quý 1.',
+    companyId: 'e2',
+    companyName: 'Tập đoàn Khoa học Kỹ thuật Hồng Hải (Foxconn)',
+    status: 'Mới',
+    category: 'Môi trường',
+    priority: 'Trung bình',
+    date: '2026-03-20T10:00:00Z',
+    updatedAt: '2026-03-20T10:00:00Z',
+    timeline: [
+      { status: 'Mới', date: '2026-03-20T10:00:00Z', note: 'Yêu cầu lấy mẫu quan trắc.' }
+    ],
+    messages: []
+  },
+  {
+    id: 'T-2026-004',
+    title: 'Đề nghị hướng dẫn thủ tục cấp Giấy phép Môi trường',
+    description: 'Dự án Nhà máy Sữa Vinamilk Hải Hà đang trong giai đoạn hoàn thiện, chúng tôi cần hướng dẫn về hồ sơ và quy trình xin cấp Giấy phép Môi trường theo Luật Bảo vệ Môi trường 2020.',
+    companyId: 'e11',
+    companyName: 'Công ty Cổ phần Sữa Việt Nam (Vinamilk)',
+    status: 'Mới',
+    category: 'Môi trường',
+    priority: 'Trung bình',
+    date: '2026-03-25T10:00:00Z',
+    updatedAt: '2026-03-25T10:00:00Z',
+    attachments: [
+      { name: 'Báo cáo đánh giá tác động môi trường.pdf', url: '#', size: 1024 * 1024 * 5.2, type: 'application/pdf' }
+    ],
+    timeline: [
+      { status: 'Mới', date: '2026-03-25T10:00:00Z', note: 'Doanh nghiệp gửi yêu cầu hướng dẫn thủ tục môi trường.' }
+    ],
+    messages: [
+      {
+        id: 'm1',
+        senderId: 'e11',
+        senderName: 'Đại diện Vinamilk',
+        content: 'Chào BQL, nhờ BQL hướng dẫn giúp các đầu mục hồ sơ cần chuẩn bị cho Giấy phép Môi trường.',
+        timestamp: '2026-03-25T10:05:00Z',
+        isPublic: true
+      }
+    ]
+  },
+  {
+    id: 'T-2026-005',
+    title: 'Hỗ trợ thủ tục nhập khẩu dây chuyền lắp ráp ô tô',
+    description: 'Chúng tôi đang chuẩn bị nhập khẩu dây chuyền lắp ráp ô tô từ Châu Âu. Cần hướng dẫn về các ưu đãi thuế nhập khẩu và thủ tục hải quan tại chỗ cho doanh nghiệp trong KCN.',
+    companyId: 'e8',
+    companyName: 'Công ty TNHH Skoda Việt Nam',
+    status: 'Đang xử lý',
+    category: 'Hành chính',
+    priority: 'Cao',
+    date: '2026-03-28T09:00:00Z',
+    updatedAt: '2026-03-29T15:30:00Z',
+    timeline: [
+      { status: 'Mới', date: '2026-03-28T09:00:00Z', note: 'Doanh nghiệp gửi yêu cầu hỗ trợ nhập khẩu.' },
+      { status: 'Đang xử lý', date: '2026-03-29T10:00:00Z', note: 'Cán bộ BQL đang phối hợp với Chi cục Hải quan để hướng dẫn.', user: 'Nguyễn Văn A' }
+    ],
+    messages: [
+      {
+        id: 'm1',
+        senderId: 'e8',
+        senderName: 'Đại diện Skoda',
+        content: 'Chào BQL, dây chuyền này rất quan trọng cho tiến độ dự án, nhờ BQL hỗ trợ sớm.',
+        timestamp: '2026-03-28T09:10:00Z',
+        isPublic: true
+      }
+    ]
+  },
+  {
+    id: 'T-2026-006',
+    title: 'Báo cáo sự cố rò rỉ tại trạm xử lý nước thải',
+    description: 'Phát hiện rò rỉ nhẹ tại bể chứa nước thải số 2. Đã tạm dừng xả thải và đang tiến hành khắc phục. Báo cáo BQL để nắm thông tin.',
+    companyId: 'e6',
+    companyName: 'Công ty TNHH Jinko Solar Việt Nam',
+    status: 'Đang xử lý',
+    category: 'Môi trường',
+    priority: 'Khẩn cấp',
+    date: '2026-03-29T14:00:00Z',
+    updatedAt: '2026-03-29T14:30:00Z',
+    timeline: [
+      { status: 'Mới', date: '2026-03-29T14:00:00Z', note: 'Báo cáo sự cố môi trường.' },
+      { status: 'Đang xử lý', date: '2026-03-29T14:20:00Z', note: 'Đội quan trắc môi trường đang xuống hiện trường kiểm tra.', user: 'Trần Văn B' }
+    ],
+    messages: []
+  },
+  {
+    id: 'T-2026-007',
+    title: 'Đăng ký cấp thẻ tạm trú cho chuyên gia nước ngoài',
+    description: 'Chúng tôi có 5 chuyên gia Hàn Quốc mới sang làm việc, cần hướng dẫn hồ sơ cấp thẻ tạm trú 2 năm.',
+    companyId: 'e1',
+    companyName: 'Công ty TNHH Samsung Electronics Việt Nam',
+    status: 'Mới',
+    category: 'Khác',
+    priority: 'Trung bình',
+    date: '2026-03-29T08:00:00Z',
+    updatedAt: '2026-03-29T08:00:00Z',
+    timeline: [
+      { status: 'Mới', date: '2026-03-29T08:00:00Z', note: 'Doanh nghiệp gửi yêu cầu cấp thẻ tạm trú.' }
+    ],
+    messages: []
+  },
+  {
+    id: 'T-2026-008',
+    title: 'Yêu cầu hỗ trợ thông quan lô hàng linh kiện gấp',
+    description: 'Lô hàng linh kiện SMT đang bị vướng tại cảng, nhờ BQL can thiệp hỗ trợ thông quan nhanh để kịp tiến độ sản xuất.',
+    companyId: 'e1',
+    companyName: 'Công ty TNHH Samsung Electronics Việt Nam',
+    status: 'Đang xử lý',
+    category: 'Hành chính',
+    priority: 'Khẩn cấp',
+    date: '2026-03-30T09:00:00Z',
+    updatedAt: '2026-03-30T09:15:00Z',
+    timeline: [
+      { status: 'Mới', date: '2026-03-30T09:00:00Z', note: 'Yêu cầu hỗ trợ thông quan khẩn cấp.' },
+      { status: 'Đang xử lý', date: '2026-03-30T09:15:00Z', note: 'BQL đang liên hệ với cơ quan Hải quan.', user: 'Nguyễn Văn A' }
+    ],
+    messages: []
   }
 ];
 

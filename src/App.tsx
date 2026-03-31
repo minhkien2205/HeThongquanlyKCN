@@ -1,6 +1,8 @@
 import React, { useState } from 'react';
 import { IndustrialZone, UserRole, ActiveTab, LandPlot } from './types';
 import { MOCK_ZONES } from './data/mockData';
+import G2BEnterprisePortal from './components/G2BEnterprisePortal';
+import G2BAdminPortal from './components/G2BAdminPortal';
 import { Sidebar } from './components/Sidebar';
 import { TopBar } from './components/TopBar';
 import { Dashboard } from './components/Dashboard';
@@ -23,6 +25,7 @@ import { EnterpriseProjectModule } from './components/EnterpriseProjectModule';
 import { ProjectList } from './components/ProjectList';
 import { LegalRecords } from './components/LegalRecords';
 import { AIOCRRecords } from './components/AIOCRRecords';
+import { InfrastructureModule } from './components/InfrastructureModule';
 import { Toaster, toast } from 'sonner';
 import { BrowserRouter } from 'react-router-dom';
 
@@ -51,6 +54,12 @@ const AppContent: React.FC = () => {
 
     // These tabs are always accessible
     if (['profile', 'settings', 'drafts'].includes(activeTab)) {
+      setForbiddenError(null);
+      return;
+    }
+
+    // Super Admin always has all permissions
+    if (user.role === 'Super Admin') {
       setForbiddenError(null);
       return;
     }
@@ -295,6 +304,11 @@ const AppContent: React.FC = () => {
             </AnimatePresence>
           </>
         );
+      case 'g2b':
+        if (user?.role === 'Doanh nghiệp thứ cấp') {
+          return <G2BEnterprisePortal />;
+        }
+        return <G2BAdminPortal />;
       case 'enterprises':
         if (selectedEnterprise) {
           return (
@@ -316,6 +330,8 @@ const AppContent: React.FC = () => {
           );
         }
         return <EnterpriseProjectModule onViewEnterpriseDetail={setSelectedEnterprise} />;
+      case 'infrastructure':
+        return <InfrastructureModule />;
       case 'system_admin':
         return <SystemAdmin />;
       case 'profile':

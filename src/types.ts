@@ -142,9 +142,27 @@ export interface SystemConfig {
 export interface TicketG2B {
   id: string;
   title: string;
-  company: string;
-  status: 'Đang xử lý' | 'Mới' | 'Hoàn thành' | 'Khác';
+  description: string;
+  companyId: string;
+  companyName: string;
+  status: 'Mới' | 'Đang xử lý' | 'Chờ bổ sung' | 'Hoàn thành';
+  category: 'Hạ tầng' | 'Môi trường' | 'Hành chính' | 'Khác';
+  priority: 'Thấp' | 'Trung bình' | 'Cao' | 'Khẩn cấp';
   date: string;
+  updatedAt: string;
+  attachments?: { name: string; url: string; size: number; type: string }[];
+  timeline: { status: string; date: string; note?: string; user?: string }[];
+  messages: { id: string; senderId: string; senderName: string; content: string; timestamp: string; isPublic: boolean; attachments?: { name: string; url: string }[] }[];
+  linkedWorkOrderId?: string;
+  workOrderStatus?: 'pending' | 'in_progress' | 'completed';
+}
+
+export interface AIChatMessage {
+  id: string;
+  role: 'user' | 'assistant';
+  content: string;
+  timestamp: string;
+  citations?: { title: string; url: string }[];
 }
 
 export interface EnvAlert {
@@ -173,6 +191,7 @@ export interface User {
   address?: string;
   position?: string;
   departmentId?: string;
+  enterpriseId?: string;
   dataScope?: string | string[];
   settings?: {
     mfaEnabled?: boolean;

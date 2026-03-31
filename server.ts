@@ -4,6 +4,8 @@ import path from "path";
 import { fileURLToPath } from "url";
 import crypto from "crypto";
 import dotenv from "dotenv";
+import { createServer } from "http";
+import { Server } from "socket.io";
 
 dotenv.config();
 
@@ -33,9 +35,37 @@ function encrypt(text: string) {
 
 async function startServer() {
   const app = express();
+  const httpServer = createServer(app);
+  const io = new Server(httpServer, {
+    cors: {
+      origin: "*",
+      methods: ["GET", "POST"]
+    }
+  });
+
   const PORT = 3000;
 
   app.use(express.json());
+
+  // Real-time Socket.io logic
+  io.on("connection", (socket) => {
+    console.log("A user connected:", socket.id);
+    
+    socket.on("new_ticket", (ticket) => {
+      console.log("New ticket received:", ticket.id);
+      // Broadcast to all connected clients (especially BQL)
+      io.emit("ticket_created", ticket);
+    });
+
+    socket.on("new_message", (data) => {
+      console.log("New message in ticket:", data.ticketId);
+      io.emit("message_received", data);
+    });
+
+    socket.on("disconnect", () => {
+      console.log("User disconnected:", socket.id);
+    });
+  });
 
   // API routes
   app.post("/api/config/save", (req, res) => {
@@ -87,7 +117,7 @@ async function startServer() {
     });
   }
 
-  app.listen(PORT, "0.0.0.0", () => {
+  httpServer.listen(PORT, "0.0.0.0", () => {
     console.log(`Server running on http://localhost:${PORT}`);
   });
 }

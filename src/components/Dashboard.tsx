@@ -163,7 +163,7 @@ export const Dashboard: React.FC = () => {
                   }`} />
                   <div>
                     <div className="text-sm font-bold text-slate-900 group-hover:text-blue-600 transition-colors">{ticket.title}</div>
-                    <div className="text-xs text-slate-500 mt-1">{ticket.company}</div>
+                    <div className="text-xs text-slate-500 mt-1">{ticket.companyName}</div>
                   </div>
                 </div>
                 <div className="flex items-center gap-4">

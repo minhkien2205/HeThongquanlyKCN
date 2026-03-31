@@ -78,7 +78,15 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
     const savedUser = localStorage.getItem('smartipm_user');
     if (savedUser) {
-      setUser(JSON.parse(savedUser));
+      const parsed = JSON.parse(savedUser);
+      // Refresh user data from MOCK_USERS to ensure enterpriseId and other new fields are present
+      const freshUser = MOCK_USERS.find(u => u.id === parsed.id);
+      if (freshUser) {
+        setUser(freshUser);
+        localStorage.setItem('smartipm_user', JSON.stringify(freshUser));
+      } else {
+        setUser(parsed);
+      }
       setStatus('authenticated');
       lastActivityRef.current = Date.now();
     }

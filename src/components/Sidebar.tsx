@@ -48,6 +48,9 @@ export const Sidebar: React.FC<SidebarProps> = ({ activeTab, setActiveTab }) => 
     const userRole = roles.find(r => r.name === user.role);
     if (!userRole) return MENU_ITEMS.filter(item => item.id !== 'drafts');
 
+    // Super Admin always sees all menu items (except drafts which is handled separately)
+    if (user.role === 'Super Admin') return MENU_ITEMS.filter(item => item.id !== 'drafts');
+
     return MENU_ITEMS.filter(item => {
       if (item.id === 'drafts') return false;
       if (item.id === 'profile' || item.id === 'settings') return true; // Always visible
