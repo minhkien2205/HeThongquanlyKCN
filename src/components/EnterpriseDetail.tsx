@@ -28,23 +28,54 @@ import {
   Search,
   Filter,
   Loader2,
-  Clock
+  Clock,
+  Plus,
+  Send,
+  MessageCircle,
+  History,
+  ShieldAlert,
+  FileCheck,
+  FileWarning,
+  Lock as LockIcon,
+  Unlock as UnlockIcon,
+  Eye,
+  EyeOff
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import { toast } from 'sonner';
-import { Enterprise, IndustrialZone, LandPlot, EnterpriseLicense, EnterpriseViolation } from '../types';
-import { MOCK_ZONES } from '../data/mockData';
+import { 
+  BarChart, 
+  Bar, 
+  XAxis, 
+  YAxis, 
+  CartesianGrid, 
+  Tooltip, 
+  ResponsiveContainer,
+  Cell,
+  PieChart,
+  Pie
+} from 'recharts';
+import { Enterprise, IndustrialZone, LandPlot, EnterpriseLicense, EnterpriseViolation, TicketG2B, ComplianceRecord, AuditLog } from '../types';
+import { MOCK_ZONES, MOCK_TICKETS, MOCK_COMPLIANCE_RECORDS } from '../data/mockData';
 import EnterpriseProjectsLandTab from './EnterpriseProjectsLandTab';
+import { useAuth } from '../AuthContext';
 
 interface EnterpriseDetailProps {
   enterprise: Enterprise;
   onBack: () => void;
   onViewOnMap?: (target: IndustrialZone | LandPlot) => void;
+  onViewZone?: (zone: IndustrialZone) => void;
 }
 
 type TabType = 'profile' | 'projects' | 'legal' | 'reports' | 'tickets';
 
-export const EnterpriseDetail: React.FC<EnterpriseDetailProps> = ({ enterprise, onBack, onViewOnMap }) => {
+export const EnterpriseDetail: React.FC<EnterpriseDetailProps> = ({ 
+  enterprise, 
+  onBack, 
+  onViewOnMap,
+  onViewZone 
+}) => {
+  const { user } = useAuth();
   const [activeTab, setActiveTab] = useState<TabType>('profile');
   const [licenseFilter, setLicenseFilter] = useState<'all' | 'expiring' | 'expired' | 'valid'>('all');
   const [isUploadModalOpen, setIsUploadModalOpen] = useState(false);
@@ -53,6 +84,69 @@ export const EnterpriseDetail: React.FC<EnterpriseDetailProps> = ({ enterprise, 
   const [uploadProgress, setUploadProgress] = useState(0);
   const [extractedData, setExtractedData] = useState<Partial<EnterpriseLicense>>({});
   const [selectedViolation, setSelectedViolation] = useState<EnterpriseViolation | null>(null);
+  const [isTicketModalOpen, setIsTicketModalOpen] = useState(false);
+  const [selectedTicket, setSelectedTicket] = useState<TicketG2B | null>(null);
+  const [isCreateTicketOpen, setIsCreateTicketOpen] = useState(false);
+  const [isMFAModalOpen, setIsMFAModalOpen] = useState(false);
+  const [mfaAction, setMfaAction] = useState<'lock' | 'unlock' | null>(null);
+  const [mfaPassword, setMfaPassword] = useState('');
+  const [newTicket, setNewTicket] = useState({
+    title: '',
+    description: '',
+    category: 'Hạ tầng' as TicketG2B['category'],
+    priority: 'Trung bình' as TicketG2B['priority'],
+    attachments: [] as File[]
+  });
+  const [newComment, setNewComment] = useState('');
+  const [isInternalNote, setIsInternalNote] = useState(false);
+
+  const enterpriseTickets = MOCK_TICKETS.filter(t => t.companyId === enterprise.id);
+  const enterpriseReports = MOCK_COMPLIANCE_RECORDS.filter(r => r.enterpriseId === enterprise.id);
+
+  const kpis = {
+    total: enterpriseTickets.length,
+    processing: enterpriseTickets.filter(t => t.status === 'Đang xử lý' || t.status === 'Mới').length,
+    completed: enterpriseTickets.filter(t => t.status === 'Hoàn thành').length,
+    avgResponse: '4.2h'
+  };
+
+  const handleCreateTicket = () => {
+    if (!newTicket.title || !newTicket.description) {
+      toast.error('Vui lòng điền đầy đủ tiêu đề và nội dung');
+      return;
+    }
+    
+    const ticketId = `T-${new Date().getFullYear()}-${Math.floor(1000 + Math.random() * 9000)}`;
+    logAction('CREATE_TICKET', `Created Ticket ${ticketId} for Enterprise ${enterprise.name}`);
+    toast.success(`Tạo Ticket ${ticketId} thành công`);
+    setIsCreateTicketOpen(false);
+    setNewTicket({
+      title: '',
+      description: '',
+      category: 'Hạ tầng',
+      priority: 'Trung bình',
+      attachments: []
+    });
+  };
+
+  const handleMFAConfirm = () => {
+    if (mfaPassword === '123456') { // Mock MFA
+      const action = mfaAction === 'lock' ? 'LOCKED_ENTERPRISE' : 'UNLOCKED_ENTERPRISE';
+      logAction(action, `${mfaAction === 'lock' ? 'Locked' : 'Unlocked'} Enterprise ${enterprise.name}`);
+      toast.success(`${mfaAction === 'lock' ? 'Đã khóa' : 'Đã mở khóa'} doanh nghiệp thành công`);
+      setIsMFAModalOpen(false);
+      setMfaPassword('');
+      setMfaAction(null);
+    } else {
+      toast.error('Mật khẩu cấp 2 không chính xác');
+    }
+  };
+
+  const isPastDeadline = (deadline: string) => {
+    const now = new Date();
+    const deadlineDate = new Date(deadline);
+    return now > deadlineDate;
+  };
 
   const logAction = (action: string, details: string) => {
     console.log(`[AUDIT LOG] Action: ${action}, Details: ${details}, User: nguyenminhkien220504@gmail.com, Time: ${new Date().toISOString()}`);
@@ -181,7 +275,17 @@ export const EnterpriseDetail: React.FC<EnterpriseDetailProps> = ({ enterprise, 
               <Edit2 size={18} />
               Chỉnh sửa
             </button>
-            <button className="flex items-center gap-2 px-5 py-2.5 border-2 border-slate-100 text-red-600 rounded-xl font-bold text-sm hover:bg-red-50 transition-all">
+            <button 
+              onClick={() => {
+                setMfaAction(enterprise.status === 'locked' ? 'unlock' : 'lock');
+                setIsMFAModalOpen(true);
+              }}
+              className={`flex items-center gap-2 px-5 py-2.5 border-2 rounded-xl font-bold text-sm transition-all ${
+                enterprise.status === 'locked' 
+                  ? 'border-emerald-100 text-emerald-600 hover:bg-emerald-50' 
+                  : 'border-red-100 text-red-600 hover:bg-red-50'
+              }`}
+            >
               {enterprise.status === 'locked' ? <Unlock size={18} /> : <Lock size={18} />}
               {enterprise.status === 'locked' ? 'Mở khóa' : 'Đình chỉ / Khóa'}
             </button>
@@ -189,6 +293,18 @@ export const EnterpriseDetail: React.FC<EnterpriseDetailProps> = ({ enterprise, 
               <Download size={18} />
               Xuất báo cáo 360
             </button>
+            {user?.role === 'admin' && (
+              <button 
+                onClick={() => {
+                  toast.info('Đang chuyển đến tab Bảo mật & Audit...');
+                  // In a real app, we would navigate and filter
+                }}
+                className="flex items-center gap-2 px-5 py-2.5 border-2 border-slate-100 text-slate-600 rounded-xl font-bold text-sm hover:bg-slate-50 transition-all"
+              >
+                <History size={18} />
+                Lịch sử Audit
+              </button>
+            )}
           </div>
         </div>
 
@@ -304,8 +420,38 @@ export const EnterpriseDetail: React.FC<EnterpriseDetailProps> = ({ enterprise, 
                 </div>
               </div>
 
-              <div className="bg-white p-6 rounded-3xl shadow-sm border border-slate-100 space-y-4">
-                <h3 className="text-[10px] font-black text-slate-400 uppercase tracking-widest">Liên kết hệ thống</h3>
+                  <div className="bg-white p-6 rounded-3xl shadow-sm border border-slate-100 space-y-4">
+                    <h3 className="text-[10px] font-black text-slate-400 uppercase tracking-widest">Vị trí & Hạ tầng</h3>
+                    <div className="space-y-3">
+                      <div className="p-4 bg-blue-50/50 rounded-2xl border border-blue-100">
+                        <label className="text-[10px] font-black text-blue-400 uppercase tracking-widest flex items-center gap-2 mb-1">
+                          <Building2 size={12} />
+                          Khu công nghiệp
+                        </label>
+                        <button 
+                          onClick={() => {
+                            const zone = MOCK_ZONES.find(z => z.id === enterprise.industrialZoneId);
+                            if (zone) onViewZone?.(zone);
+                          }}
+                          className="text-sm font-bold text-blue-700 hover:underline text-left block"
+                        >
+                          {MOCK_ZONES.find(z => z.id === enterprise.industrialZoneId)?.ten_kcn || 'N/A'}
+                        </button>
+                      </div>
+                      <div className="p-4 bg-emerald-50/50 rounded-2xl border border-emerald-100">
+                        <label className="text-[10px] font-black text-emerald-400 uppercase tracking-widest flex items-center gap-2 mb-1">
+                          <MapPin size={12} />
+                          Lô đất thuê
+                        </label>
+                        <p className="text-sm font-bold text-emerald-700">
+                          {enterprise.landPlotIds?.join(', ') || 'Đang cập nhật'}
+                        </p>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="bg-white p-6 rounded-3xl shadow-sm border border-slate-100 space-y-4">
+                    <h3 className="text-[10px] font-black text-slate-400 uppercase tracking-widest">Liên kết hệ thống</h3>
                 <div className="space-y-2">
                   <a href="#" className="flex items-center justify-between p-3 bg-slate-50 rounded-xl text-sm font-bold text-slate-600 hover:bg-slate-100 transition-all">
                     Cổng ĐKKD Quốc gia
@@ -711,93 +857,150 @@ export const EnterpriseDetail: React.FC<EnterpriseDetailProps> = ({ enterprise, 
                       <th className="px-4 py-4 text-left text-[10px] font-black text-slate-400 uppercase tracking-widest">Hạn nộp</th>
                       <th className="px-4 py-4 text-left text-[10px] font-black text-slate-400 uppercase tracking-widest">Ngày nộp</th>
                       <th className="px-4 py-4 text-left text-[10px] font-black text-slate-400 uppercase tracking-widest">Trạng thái</th>
-                      <th className="px-4 py-4 text-right text-[10px] font-black text-slate-400 uppercase tracking-widest">Tệp</th>
+                      <th className="px-4 py-4 text-right text-[10px] font-black text-slate-400 uppercase tracking-widest">Thao tác</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-50">
-                    {[
-                      { name: 'Báo cáo tình hình sử dụng lao động', type: 'Lao động', period: 'Quý 4/2025', deadline: '2026-01-15', actual: '2026-01-20', status: 'Trễ hạn' },
-                      { name: 'Báo cáo giám sát môi trường định kỳ', type: 'Môi trường', period: '6 tháng cuối 2025', deadline: '2026-01-31', actual: '2026-01-28', status: 'Đã nộp' },
-                      { name: 'Báo cáo tình hình thực hiện dự án', type: 'Đầu tư', period: 'Năm 2025', deadline: '2026-03-31', actual: '-', status: 'Chưa nộp' },
-                      { name: 'Báo cáo quyết toán thuế thu nhập', type: 'Tài chính', period: 'Năm 2025', deadline: '2026-03-31', actual: '2026-03-10', status: 'Đã nộp' },
-                      { name: 'Báo cáo an toàn vệ sinh lao động', type: 'An toàn', period: 'Năm 2025', deadline: '2026-01-31', actual: '2026-01-25', status: 'Đã nộp' },
-                      { name: 'Báo cáo sử dụng hóa đơn', type: 'Tài chính', period: 'Tháng 02/2026', deadline: '2026-03-20', actual: '2026-03-18', status: 'Đã nộp' },
-                      { name: 'Báo cáo thống kê công nghiệp', type: 'Sản xuất', period: 'Tháng 02/2026', deadline: '2026-03-15', actual: '2026-03-14', status: 'Đã nộp' },
-                      { name: 'Báo cáo tình hình sử dụng lao động', type: 'Lao động', period: 'Quý 1/2026', deadline: '2026-04-15', actual: '-', status: 'Chưa nộp' },
-                      { name: 'Báo cáo giám sát môi trường định kỳ', type: 'Môi trường', period: '6 tháng đầu 2026', deadline: '2026-07-31', actual: '-', status: 'Chưa nộp' },
-                    ].map((report, idx) => (
-                      <tr key={idx} className="group hover:bg-slate-50 transition-all">
-                        <td className="px-4 py-4 text-sm font-bold text-slate-900">{report.name}</td>
-                        <td className="px-4 py-4 text-sm font-medium text-slate-500">{report.type}</td>
-                        <td className="px-4 py-4 text-sm font-medium text-slate-600">{report.period}</td>
-                        <td className="px-4 py-4 text-sm font-medium text-slate-900">{report.deadline}</td>
-                        <td className="px-4 py-4 text-sm font-medium text-slate-500">{report.actual}</td>
-                        <td className="px-4 py-4">
-                          <span className={`px-2 py-1 rounded-md text-[10px] font-bold uppercase ${
-                            report.status === 'Đã nộp' ? 'bg-emerald-50 text-emerald-600' : 
-                            report.status === 'Trễ hạn' ? 'bg-red-50 text-red-600' : 'bg-slate-50 text-slate-400'
-                          }`}>
-                            {report.status}
-                          </span>
-                        </td>
-                        <td className="px-4 py-4 text-right">
-                          <button className="p-2 text-slate-400 hover:text-blue-600 transition-colors">
-                            <Download size={16} />
-                          </button>
-                        </td>
-                      </tr>
-                    ))}
+                    {enterpriseReports.map((report) => {
+                      const overdue = isPastDeadline(report.deadline || '');
+                      const isLocked = overdue && report.status !== 'submitted';
+                      
+                      return (
+                        <tr key={report.id} className="group hover:bg-slate-50 transition-all">
+                          <td className="px-4 py-4 text-sm font-bold text-slate-900">{report.reportName}</td>
+                          <td className="px-4 py-4 text-sm font-medium text-slate-500 uppercase">{report.reportType}</td>
+                          <td className="px-4 py-4 text-sm font-medium text-slate-600">{report.period}</td>
+                          <td className="px-4 py-4 text-sm font-medium text-slate-900">{report.deadline}</td>
+                          <td className="px-4 py-4 text-sm font-medium text-slate-500">{report.submissionDate || '-'}</td>
+                          <td className="px-4 py-4">
+                            <span className={`px-2 py-1 rounded-md text-[10px] font-bold uppercase ${
+                              report.status === 'submitted' ? 'bg-emerald-50 text-emerald-600' : 
+                              isLocked ? 'bg-red-50 text-red-600' : 'bg-slate-50 text-slate-400'
+                            }`}>
+                              {isLocked ? 'TRỄ HẠN - KHÓA SỔ' : 
+                               report.status === 'submitted' ? 'Đã nộp' : 'Chưa nộp'}
+                            </span>
+                          </td>
+                          <td className="px-4 py-4 text-right">
+                            <div className="flex items-center justify-end gap-2">
+                              {isLocked ? (
+                                <button 
+                                  onClick={() => {
+                                    setNewTicket({
+                                      ...newTicket,
+                                      title: `Giải trình chậm nộp: ${report.reportName}`,
+                                      category: 'Pháp lý' as any
+                                    });
+                                    setIsCreateTicketOpen(true);
+                                  }}
+                                  className="flex items-center gap-1.5 px-3 py-1.5 bg-amber-50 text-amber-600 rounded-lg text-[10px] font-bold uppercase hover:bg-amber-100 transition-all"
+                                >
+                                  <MessageSquare size={14} />
+                                  Tạo Ticket Giải trình
+                                </button>
+                              ) : report.status !== 'submitted' ? (
+                                <button className="flex items-center gap-1.5 px-3 py-1.5 bg-blue-600 text-white rounded-lg text-[10px] font-bold uppercase hover:bg-blue-700 transition-all">
+                                  <FileUp size={14} />
+                                  Nộp báo cáo
+                                </button>
+                              ) : (
+                                <button className="p-2 text-slate-400 hover:text-blue-600 transition-colors">
+                                  <Download size={16} />
+                                </button>
+                              )}
+                            </div>
+                          </td>
+                        </tr>
+                      );
+                    })}
                   </tbody>
                 </table>
               </div>
             </div>
 
-            <div className="bg-white p-8 rounded-3xl shadow-sm border border-slate-100 space-y-6">
-              <div className="flex items-center gap-2">
-                <div className="w-1.5 h-6 bg-blue-600 rounded-full" />
-                <h3 className="text-lg font-black text-slate-900 uppercase tracking-tight">Thống kê nộp báo cáo (4 Quý gần nhất)</h3>
+            <div className="grid grid-cols-2 gap-6">
+              <div className="bg-white p-8 rounded-3xl shadow-sm border border-slate-100 space-y-6">
+                <div className="flex items-center gap-2">
+                  <div className="w-1.5 h-6 bg-blue-600 rounded-full" />
+                  <h3 className="text-lg font-black text-slate-900 uppercase tracking-tight">Thống kê nộp báo cáo (4 Quý gần nhất)</h3>
+                </div>
+                <div className="h-[300px] w-full">
+                  <ResponsiveContainer width="100%" height="100%">
+                    <BarChart data={[
+                      { name: 'Q2/2025', submitted: 8, total: 10 },
+                      { name: 'Q3/2025', submitted: 9, total: 10 },
+                      { name: 'Q4/2025', submitted: 7, total: 10 },
+                      { name: 'Q1/2026', submitted: 2, total: 4 },
+                    ]}>
+                      <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#f1f5f9" />
+                      <XAxis 
+                        dataKey="name" 
+                        axisLine={false} 
+                        tickLine={false} 
+                        tick={{ fontSize: 10, fontWeight: 700, fill: '#94a3b8' }}
+                        dy={10}
+                      />
+                      <YAxis 
+                        axisLine={false} 
+                        tickLine={false} 
+                        tick={{ fontSize: 10, fontWeight: 700, fill: '#94a3b8' }}
+                      />
+                      <Tooltip 
+                        contentStyle={{ borderRadius: '16px', border: 'none', boxShadow: '0 10px 15px -3px rgb(0 0 0 / 0.1)' }}
+                        cursor={{ fill: '#f8fafc' }}
+                      />
+                      <Bar dataKey="submitted" name="Đã nộp" fill="#2563eb" radius={[4, 4, 0, 0]} barSize={40} />
+                      <Bar dataKey="total" name="Tổng số" fill="#e2e8f0" radius={[4, 4, 0, 0]} barSize={40} />
+                    </BarChart>
+                  </ResponsiveContainer>
+                </div>
               </div>
 
-              <div className="flex items-end gap-8 h-48 pt-8">
-                {[
-                  { label: 'Q2/2025', submitted: 8, overdue: 1 },
-                  { label: 'Q3/2025', submitted: 9, overdue: 0 },
-                  { label: 'Q4/2025', submitted: 7, overdue: 2 },
-                  { label: 'Q1/2026', submitted: 5, overdue: 0 },
-                ].map((stat, idx) => (
-                  <div key={idx} className="flex-1 flex flex-col items-center gap-3">
-                    <div className="w-full flex flex-col-reverse gap-1 h-32 relative">
-                      <div 
-                        className="w-full bg-blue-500 rounded-t-md transition-all hover:bg-blue-600"
-                        style={{ height: `${(stat.submitted / 10) * 100}%` }}
-                      >
-                        <div className="opacity-0 hover:opacity-100 transition-opacity absolute -top-6 left-1/2 -translate-x-1/2 bg-slate-800 text-white text-[10px] px-2 py-1 rounded whitespace-nowrap z-10">
-                          {stat.submitted} Đã nộp
-                        </div>
-                      </div>
-                      {stat.overdue > 0 && (
-                        <div 
-                          className="w-full bg-red-400 rounded-t-md transition-all hover:bg-red-500"
-                          style={{ height: `${(stat.overdue / 10) * 100}%` }}
-                        >
-                          <div className="opacity-0 hover:opacity-100 transition-opacity absolute -top-6 left-1/2 -translate-x-1/2 bg-slate-800 text-white text-[10px] px-2 py-1 rounded whitespace-nowrap z-10">
-                            {stat.overdue} Trễ hạn
-                          </div>
-                        </div>
-                      )}
-                    </div>
-                    <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest">{stat.label}</p>
-                  </div>
-                ))}
-              </div>
-              <div className="flex items-center gap-6 pt-4 border-t border-slate-50">
+              <div className="bg-white p-8 rounded-3xl shadow-sm border border-slate-100 space-y-6">
                 <div className="flex items-center gap-2">
-                  <div className="w-3 h-3 bg-blue-500 rounded-sm" />
-                  <span className="text-[10px] font-bold text-slate-500 uppercase">Đã nộp đúng hạn</span>
+                  <div className="w-1.5 h-6 bg-emerald-600 rounded-full" />
+                  <h3 className="text-lg font-black text-slate-900 uppercase tracking-tight">Phân loại báo cáo</h3>
                 </div>
-                <div className="flex items-center gap-2">
-                  <div className="w-3 h-3 bg-red-400 rounded-sm" />
-                  <span className="text-[10px] font-bold text-slate-500 uppercase">Trễ hạn / Chưa nộp</span>
+                <div className="h-[300px] w-full">
+                  <ResponsiveContainer width="100%" height="100%">
+                    <PieChart>
+                      <Pie
+                        data={[
+                          { name: 'Môi trường', value: 40, color: '#10b981' },
+                          { name: 'Lao động', value: 25, color: '#3b82f6' },
+                          { name: 'Đầu tư', value: 20, color: '#f59e0b' },
+                          { name: 'Khác', value: 15, color: '#64748b' },
+                        ]}
+                        innerRadius={60}
+                        outerRadius={100}
+                        paddingAngle={5}
+                        dataKey="value"
+                      >
+                        {[
+                          { name: 'Môi trường', value: 40, color: '#10b981' },
+                          { name: 'Lao động', value: 25, color: '#3b82f6' },
+                          { name: 'Đầu tư', value: 20, color: '#f59e0b' },
+                          { name: 'Khác', value: 15, color: '#64748b' },
+                        ].map((entry, index) => (
+                          <Cell key={`cell-${index}`} fill={entry.color} />
+                        ))}
+                      </Pie>
+                      <Tooltip />
+                    </PieChart>
+                  </ResponsiveContainer>
+                </div>
+                <div className="grid grid-cols-2 gap-4">
+                  {[
+                    { label: 'Môi trường', color: 'bg-emerald-500' },
+                    { label: 'Lao động', color: 'bg-blue-500' },
+                    { label: 'Đầu tư', color: 'bg-amber-500' },
+                    { label: 'Khác', color: 'bg-slate-500' },
+                  ].map((item, idx) => (
+                    <div key={idx} className="flex items-center gap-2">
+                      <div className={`w-3 h-3 rounded-full ${item.color}`} />
+                      <span className="text-xs font-bold text-slate-600">{item.label}</span>
+                    </div>
+                  ))}
                 </div>
               </div>
             </div>
@@ -806,23 +1009,23 @@ export const EnterpriseDetail: React.FC<EnterpriseDetailProps> = ({ enterprise, 
 
         {activeTab === 'tickets' && (
           <div className="space-y-6">
-            {/* Summary Stats */}
+            {/* KPI Cards */}
             <div className="grid grid-cols-4 gap-4">
               <div className="bg-white p-6 rounded-3xl shadow-sm border border-slate-100">
-                <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-1">Tổng số ticket</p>
-                <p className="text-2xl font-black text-slate-900">12</p>
+                <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-1">Tổng số Ticket</p>
+                <p className="text-2xl font-black text-slate-900">{kpis.total}</p>
               </div>
               <div className="bg-white p-6 rounded-3xl shadow-sm border border-slate-100">
                 <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-1">Đang xử lý</p>
-                <p className="text-2xl font-black text-blue-600">{enterprise.openTicketsCount}</p>
+                <p className="text-2xl font-black text-blue-600">{kpis.processing}</p>
               </div>
               <div className="bg-white p-6 rounded-3xl shadow-sm border border-slate-100">
                 <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-1">Đã hoàn thành</p>
-                <p className="text-2xl font-black text-emerald-600">10</p>
+                <p className="text-2xl font-black text-emerald-600">{kpis.completed}</p>
               </div>
               <div className="bg-white p-6 rounded-3xl shadow-sm border border-slate-100">
                 <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-1">Thời gian phản hồi TB</p>
-                <p className="text-2xl font-black text-slate-900">2.5h</p>
+                <p className="text-2xl font-black text-amber-600">{kpis.avgResponse}</p>
               </div>
             </div>
 
@@ -830,75 +1033,447 @@ export const EnterpriseDetail: React.FC<EnterpriseDetailProps> = ({ enterprise, 
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-2">
                   <div className="w-1.5 h-6 bg-blue-600 rounded-full" />
-                  <h3 className="text-lg font-black text-slate-900 uppercase tracking-tight">Ticket hỗ trợ & Khiếu nại</h3>
+                  <h3 className="text-lg font-black text-slate-900 uppercase tracking-tight">Danh sách Ticket & Khiếu nại</h3>
                 </div>
-                <button className="px-4 py-2 bg-blue-600 text-white rounded-xl font-bold text-xs uppercase tracking-widest hover:bg-blue-700 transition-all">
-                  Tạo ticket mới
+                <button 
+                  onClick={() => setIsCreateTicketOpen(true)}
+                  className="flex items-center gap-2 px-6 py-3 bg-blue-600 text-white rounded-xl font-bold text-xs uppercase tracking-widest hover:bg-blue-700 transition-all shadow-lg shadow-blue-600/20"
+                >
+                  <Plus size={18} />
+                  Tạo Ticket mới
                 </button>
               </div>
 
-              <div className="grid grid-cols-1 gap-4">
-                {[
-                  { id: 'TK-00892', subject: 'Yêu cầu kiểm tra hệ thống thoát nước khu vực H1', category: 'Hạ tầng', priority: 'Cao', status: 'Đang xử lý', date: '2026-03-20', assigned: 'Nguyễn Văn Kỹ' },
-                  { id: 'TK-00875', subject: 'Thủ tục xin cấp phép mở rộng nhà xưởng', category: 'Pháp lý', priority: 'Trung bình', status: 'Đang xử lý', date: '2026-03-15', assigned: 'Trần Thị Pháp' },
-                  { id: 'TK-00842', subject: 'Sự cố mất điện cục bộ trạm biến áp T2', category: 'Điện lực', priority: 'Khẩn cấp', status: 'Đã đóng', date: '2026-03-05', assigned: 'Lê Văn Điện', resolved: '2026-03-05 14:30' },
-                  { id: 'TK-00810', subject: 'Hỏi đáp về chính sách ưu đãi thuế mới', category: 'Chính sách', priority: 'Thấp', status: 'Đã đóng', date: '2026-02-28', assigned: 'Phạm Thuế', resolved: '2026-03-01 09:00' },
-                  { id: 'TK-00795', subject: 'Khiếu nại về tiếng ồn từ nhà máy lân cận', category: 'Môi trường', priority: 'Trung bình', status: 'Đã đóng', date: '2026-02-15', assigned: 'Vũ Môi Trường', resolved: '2026-02-20 16:00' },
-                  { id: 'TK-00780', subject: 'Yêu cầu cấp thêm thẻ ra vào cho nhân viên mới', category: 'An ninh', priority: 'Thấp', status: 'Đã đóng', date: '2026-02-10', assigned: 'Hoàng An Ninh', resolved: '2026-02-11 10:00' },
-                  { id: 'TK-00765', subject: 'Đăng ký sử dụng dịch vụ viễn thông băng rộng', category: 'Viễn thông', priority: 'Thấp', status: 'Đang xử lý', date: '2026-03-22', assigned: 'Trần Viễn Thông' },
-                  { id: 'TK-00750', subject: 'Báo cáo sự cố rò rỉ nước tại cổng số 2', category: 'Hạ tầng', priority: 'Cao', status: 'Đang xử lý', date: '2026-03-23', assigned: 'Nguyễn Văn Kỹ' },
-                ].map((ticket, idx) => (
-                  <div key={idx} className="p-5 bg-slate-50 rounded-2xl border border-slate-100 flex items-center justify-between group hover:border-blue-200 transition-all">
-                    <div className="flex items-center gap-4">
-                      <div className={`w-12 h-12 rounded-xl flex items-center justify-center ${
-                        ticket.status === 'Đã đóng' ? 'bg-slate-200 text-slate-500' : 'bg-blue-100 text-blue-600'
-                      }`}>
-                        <MessageSquare size={20} />
-                      </div>
-                      <div className="space-y-1">
-                        <div className="flex items-center gap-2">
-                          <span className="text-xs font-mono text-slate-400">{ticket.id}</span>
-                          <span className={`px-1.5 py-0.5 rounded text-[8px] font-black uppercase ${
-                            ticket.priority === 'Khẩn cấp' ? 'bg-red-600 text-white' : 
-                            ticket.priority === 'Cao' ? 'bg-red-100 text-red-600' : 
-                            ticket.priority === 'Trung bình' ? 'bg-blue-100 text-blue-600' : 'bg-slate-200 text-slate-600'
+              <div className="overflow-x-auto">
+                <table className="w-full">
+                  <thead>
+                    <tr className="border-b border-slate-100">
+                      <th className="px-4 py-4 text-left text-[10px] font-black text-slate-400 uppercase tracking-widest">Mã Ticket</th>
+                      <th className="px-4 py-4 text-left text-[10px] font-black text-slate-400 uppercase tracking-widest">Tiêu đề</th>
+                      <th className="px-4 py-4 text-left text-[10px] font-black text-slate-400 uppercase tracking-widest">Danh mục</th>
+                      <th className="px-4 py-4 text-left text-[10px] font-black text-slate-400 uppercase tracking-widest">Mức độ</th>
+                      <th className="px-4 py-4 text-left text-[10px] font-black text-slate-400 uppercase tracking-widest">Ngày tạo</th>
+                      <th className="px-4 py-4 text-left text-[10px] font-black text-slate-400 uppercase tracking-widest">Trạng thái</th>
+                      <th className="px-4 py-4 text-right text-[10px] font-black text-slate-400 uppercase tracking-widest">Thao tác</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-50">
+                    {enterpriseTickets.map((ticket) => (
+                      <tr key={ticket.id} className="group hover:bg-slate-50 transition-all cursor-pointer" onClick={() => setSelectedTicket(ticket)}>
+                        <td className="px-4 py-4 text-sm font-mono font-bold text-blue-600">{ticket.id}</td>
+                        <td className="px-4 py-4 text-sm font-bold text-slate-900">{ticket.title}</td>
+                        <td className="px-4 py-4 text-sm font-medium text-slate-500">{ticket.category}</td>
+                        <td className="px-4 py-4">
+                          <span className={`px-2 py-1 rounded-md text-[10px] font-bold uppercase ${
+                            ticket.priority === 'Khẩn cấp' ? 'bg-red-100 text-red-600' : 
+                            ticket.priority === 'Cao' ? 'bg-amber-100 text-amber-600' : 
+                            ticket.priority === 'Trung bình' ? 'bg-blue-100 text-blue-600' : 'bg-slate-100 text-slate-500'
                           }`}>
                             {ticket.priority}
                           </span>
-                        </div>
-                        <p className="text-sm font-bold text-slate-900">{ticket.subject}</p>
-                        <div className="flex items-center gap-3 text-[10px] font-medium text-slate-500">
-                          <span>Danh mục: {ticket.category}</span>
-                          <span>•</span>
-                          <span>Người xử lý: {ticket.assigned}</span>
-                          <span>•</span>
-                          <span>Ngày tạo: {ticket.date}</span>
-                          {ticket.resolved && (
-                            <>
-                              <span>•</span>
-                              <span className="text-emerald-600 font-bold">Giải quyết: {ticket.resolved}</span>
-                            </>
-                          )}
-                        </div>
-                      </div>
-                    </div>
-                    <div className="flex items-center gap-4">
-                      <span className={`px-3 py-1 rounded-full text-[10px] font-bold uppercase border ${
-                        ticket.status === 'Đã đóng' ? 'bg-slate-100 text-slate-500 border-slate-200' : 'bg-blue-50 text-blue-600 border-blue-100'
-                      }`}>
-                        {ticket.status}
-                      </span>
-                      <button className="p-2 text-slate-300 hover:text-blue-600 transition-colors">
-                        <ChevronRight size={20} />
-                      </button>
-                    </div>
-                  </div>
-                ))}
+                        </td>
+                        <td className="px-4 py-4 text-sm font-medium text-slate-600">{new Date(ticket.date).toLocaleDateString('vi-VN')}</td>
+                        <td className="px-4 py-4">
+                          <span className={`px-2 py-1 rounded-md text-[10px] font-bold uppercase ${
+                            ticket.status === 'Hoàn thành' ? 'bg-emerald-50 text-emerald-600' : 
+                            ticket.status === 'Đang xử lý' ? 'bg-blue-50 text-blue-600' : 
+                            ticket.status === 'Mới' ? 'bg-amber-50 text-amber-600' : 'bg-slate-50 text-slate-400'
+                          }`}>
+                            {ticket.status}
+                          </span>
+                        </td>
+                        <td className="px-4 py-4 text-right">
+                          <button className="p-2 text-slate-400 hover:text-blue-600 transition-colors">
+                            <ChevronRight size={18} />
+                          </button>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
               </div>
             </div>
           </div>
         )}
       </div>
+
+      {/* Slide-over for Create Ticket */}
+      <AnimatePresence>
+        {isCreateTicketOpen && (
+          <>
+            <motion.div 
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              onClick={() => setIsCreateTicketOpen(false)}
+              className="fixed inset-0 bg-slate-900/40 backdrop-blur-sm z-[60]"
+            />
+            <motion.div 
+              initial={{ x: '100%' }}
+              animate={{ x: 0 }}
+              exit={{ x: '100%' }}
+              className="fixed right-0 top-0 bottom-0 w-[500px] bg-white shadow-2xl z-[70] flex flex-col"
+            >
+              <div className="p-6 border-b border-slate-100 flex items-center justify-between bg-slate-50">
+                <h3 className="text-lg font-black text-slate-900 uppercase tracking-tight">Tạo Ticket mới</h3>
+                <button onClick={() => setIsCreateTicketOpen(false)} className="p-2 hover:bg-white rounded-xl transition-colors">
+                  <XCircle size={24} className="text-slate-400" />
+                </button>
+              </div>
+              
+              <div className="flex-1 overflow-y-auto p-8 space-y-6">
+                <div className="space-y-2">
+                  <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest">Doanh nghiệp liên quan</label>
+                  <div className="p-4 bg-slate-50 border border-slate-100 rounded-2xl text-sm font-bold text-slate-900 flex items-center gap-3">
+                    <Building2 size={18} className="text-blue-600" />
+                    {enterprise.name}
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-2 gap-4">
+                  <div className="space-y-2">
+                    <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest">Danh mục</label>
+                    <select 
+                      value={newTicket.category}
+                      onChange={(e) => setNewTicket({...newTicket, category: e.target.value as any})}
+                      className="w-full p-4 bg-slate-50 border border-slate-100 rounded-2xl text-sm font-bold text-slate-900 outline-none focus:ring-2 ring-blue-100 transition-all"
+                    >
+                      <option>Hạ tầng</option>
+                      <option>Pháp lý</option>
+                      <option>Môi trường</option>
+                      <option>Điện lực</option>
+                      <option>Khác</option>
+                    </select>
+                  </div>
+                  <div className="space-y-2">
+                    <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest">Mức độ ưu tiên</label>
+                    <select 
+                      value={newTicket.priority}
+                      onChange={(e) => setNewTicket({...newTicket, priority: e.target.value as any})}
+                      className="w-full p-4 bg-slate-50 border border-slate-100 rounded-2xl text-sm font-bold text-slate-900 outline-none focus:ring-2 ring-blue-100 transition-all"
+                    >
+                      <option>Thấp</option>
+                      <option>Trung bình</option>
+                      <option>Cao</option>
+                      <option>Khẩn cấp</option>
+                    </select>
+                  </div>
+                </div>
+
+                <div className="space-y-2">
+                  <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest">Tiêu đề</label>
+                  <input 
+                    type="text"
+                    value={newTicket.title}
+                    onChange={(e) => setNewTicket({...newTicket, title: e.target.value})}
+                    placeholder="Nhập tiêu đề ticket..."
+                    className="w-full p-4 bg-slate-50 border border-slate-100 rounded-2xl text-sm font-bold text-slate-900 outline-none focus:ring-2 ring-blue-100 transition-all"
+                  />
+                </div>
+
+                <div className="space-y-2">
+                  <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest">Nội dung chi tiết</label>
+                  <textarea 
+                    rows={6}
+                    value={newTicket.description}
+                    onChange={(e) => setNewTicket({...newTicket, description: e.target.value})}
+                    placeholder="Mô tả chi tiết yêu cầu hoặc khiếu nại..."
+                    className="w-full p-4 bg-slate-50 border border-slate-100 rounded-2xl text-sm font-bold text-slate-900 outline-none focus:ring-2 ring-blue-100 transition-all resize-none"
+                  />
+                </div>
+
+                <div className="space-y-2">
+                  <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest">Tệp đính kèm (MinIO)</label>
+                  <div className="border-2 border-dashed border-slate-200 rounded-2xl p-8 text-center space-y-2 hover:border-blue-400 hover:bg-blue-50 transition-all cursor-pointer group">
+                    <div className="w-12 h-12 bg-slate-50 rounded-full flex items-center justify-center mx-auto text-slate-400 group-hover:text-blue-600 transition-colors">
+                      <FileUp size={24} />
+                    </div>
+                    <p className="text-sm font-bold text-slate-600">Kéo thả hoặc nhấn để tải lên</p>
+                    <p className="text-xs text-slate-400 font-medium">Hỗ trợ PDF, JPG, PNG, DOCX (Max 10MB)</p>
+                  </div>
+                </div>
+              </div>
+
+              <div className="p-6 border-t border-slate-100 bg-slate-50 flex gap-3">
+                <button 
+                  onClick={() => setIsCreateTicketOpen(false)}
+                  className="flex-1 px-6 py-4 border-2 border-slate-200 text-slate-600 rounded-2xl font-black text-sm uppercase tracking-widest hover:bg-white transition-all"
+                >
+                  Hủy bỏ
+                </button>
+                <button 
+                  onClick={handleCreateTicket}
+                  className="flex-1 px-6 py-4 bg-blue-600 text-white rounded-2xl font-black text-sm uppercase tracking-widest hover:bg-blue-700 transition-all shadow-lg shadow-blue-600/20"
+                >
+                  Gửi yêu cầu
+                </button>
+              </div>
+            </motion.div>
+          </>
+        )}
+      </AnimatePresence>
+
+      {/* Ticket Detail Modal */}
+      <AnimatePresence>
+        {selectedTicket && (
+          <>
+            <motion.div 
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              onClick={() => setSelectedTicket(null)}
+              className="fixed inset-0 bg-slate-900/60 backdrop-blur-md z-[80]"
+            />
+            <motion.div 
+              initial={{ opacity: 0, scale: 0.95, y: 20 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              exit={{ opacity: 0, scale: 0.95, y: 20 }}
+              className="fixed inset-12 bg-white rounded-[40px] shadow-2xl z-[90] flex overflow-hidden border border-slate-100"
+            >
+              {/* Left Side: Ticket Info */}
+              <div className="w-1/3 border-r border-slate-100 bg-slate-50/50 flex flex-col">
+                <div className="p-8 space-y-6">
+                  <div className="flex items-center justify-between">
+                    <span className="px-3 py-1 bg-blue-100 text-blue-600 rounded-lg text-[10px] font-black uppercase tracking-wider">
+                      {selectedTicket.id}
+                    </span>
+                    <span className={`px-3 py-1 rounded-lg text-[10px] font-black uppercase tracking-wider ${
+                      selectedTicket.status === 'Hoàn thành' ? 'bg-emerald-100 text-emerald-600' : 'bg-amber-100 text-amber-600'
+                    }`}>
+                      {selectedTicket.status}
+                    </span>
+                  </div>
+                  
+                  <div className="space-y-2">
+                    <h2 className="text-2xl font-black text-slate-900 leading-tight">{selectedTicket.title}</h2>
+                    <p className="text-sm font-medium text-slate-500 leading-relaxed">{selectedTicket.description}</p>
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-4">
+                    <div className="p-4 bg-white rounded-2xl border border-slate-100 shadow-sm space-y-1">
+                      <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest">Danh mục</p>
+                      <p className="text-sm font-bold text-slate-900">{selectedTicket.category}</p>
+                    </div>
+                    <div className="p-4 bg-white rounded-2xl border border-slate-100 shadow-sm space-y-1">
+                      <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest">Mức độ</p>
+                      <p className="text-sm font-bold text-slate-900">{selectedTicket.priority}</p>
+                    </div>
+                  </div>
+
+                  <div className="space-y-4">
+                    <h4 className="text-[10px] font-black text-slate-400 uppercase tracking-widest">Tệp đính kèm</h4>
+                    <div className="space-y-2">
+                      {selectedTicket.attachments?.map((file, idx) => (
+                        <div key={idx} className="flex items-center justify-between p-3 bg-white rounded-xl border border-slate-100 group hover:border-blue-200 transition-all">
+                          <div className="flex items-center gap-3">
+                            <div className="w-8 h-8 bg-blue-50 rounded-lg flex items-center justify-center text-blue-600">
+                              <FileText size={16} />
+                            </div>
+                            <div>
+                              <p className="text-xs font-bold text-slate-900 truncate max-w-[150px]">{file.name}</p>
+                              <p className="text-[10px] font-medium text-slate-400">{(file.size / 1024 / 1024).toFixed(1)} MB</p>
+                            </div>
+                          </div>
+                          <button className="p-2 text-slate-300 hover:text-blue-600 transition-colors">
+                            <Download size={16} />
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+
+                <div className="mt-auto p-8 border-t border-slate-100">
+                  <h4 className="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-4">Dòng thời gian</h4>
+                  <div className="space-y-6">
+                    {selectedTicket.timeline.map((event, idx) => (
+                      <div key={idx} className="flex gap-4 relative">
+                        {idx !== selectedTicket.timeline.length - 1 && (
+                          <div className="absolute left-2 top-6 bottom-0 w-0.5 bg-slate-100" />
+                        )}
+                        <div className={`w-4 h-4 rounded-full border-2 border-white shadow-sm z-10 mt-1 ${
+                          event.status === 'Hoàn thành' ? 'bg-emerald-500' : 'bg-blue-500'
+                        }`} />
+                        <div className="space-y-1">
+                          <p className="text-xs font-bold text-slate-900">{event.status}</p>
+                          <p className="text-[10px] font-medium text-slate-400">{new Date(event.date).toLocaleString('vi-VN')}</p>
+                          {event.note && <p className="text-[10px] font-medium text-slate-500 italic">"{event.note}"</p>}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              </div>
+
+              {/* Right Side: Interaction Timeline */}
+              <div className="flex-1 flex flex-col bg-white">
+                <div className="p-6 border-b border-slate-100 flex items-center justify-between">
+                  <div className="flex items-center gap-3">
+                    <div className="w-10 h-10 bg-blue-600 rounded-xl flex items-center justify-center text-white shadow-lg shadow-blue-600/20">
+                      <MessageCircle size={20} />
+                    </div>
+                    <h3 className="text-lg font-black text-slate-900 uppercase tracking-tight">Trao đổi nghiệp vụ</h3>
+                  </div>
+                  <button onClick={() => setSelectedTicket(null)} className="p-2 hover:bg-slate-50 rounded-xl transition-colors">
+                    <XCircle size={24} className="text-slate-300" />
+                  </button>
+                </div>
+
+                <div className="flex-1 overflow-y-auto p-8 space-y-8">
+                  {selectedTicket.messages.map((msg) => (
+                    <div key={msg.id} className={`flex gap-4 ${msg.isPublic ? '' : 'bg-amber-50/50 p-6 rounded-3xl border border-amber-100'}`}>
+                      <div className="w-10 h-10 rounded-xl bg-slate-100 flex-shrink-0 flex items-center justify-center text-slate-400 font-bold text-xs">
+                        {msg.senderName.charAt(0)}
+                      </div>
+                      <div className="space-y-2 flex-1">
+                        <div className="flex items-center justify-between">
+                          <div className="flex items-center gap-2">
+                            <span className="text-sm font-black text-slate-900">{msg.senderName}</span>
+                            {!msg.isPublic && (
+                              <span className="flex items-center gap-1 px-2 py-0.5 bg-amber-100 text-amber-700 rounded text-[9px] font-black uppercase tracking-wider">
+                                <LockIcon size={10} />
+                                Nội bộ
+                              </span>
+                            )}
+                          </div>
+                          <span className="text-[10px] font-medium text-slate-400">{new Date(msg.timestamp).toLocaleString('vi-VN')}</span>
+                        </div>
+                        <p className="text-sm font-medium text-slate-600 leading-relaxed">{msg.content}</p>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+
+                {selectedTicket.status === 'Hoàn thành' ? (
+                  <div className="p-8 bg-slate-50 border-t border-slate-100 text-center">
+                    <div className="flex items-center justify-center gap-2 text-slate-400 mb-2">
+                      <LockIcon size={16} />
+                      <p className="text-sm font-bold uppercase tracking-widest">Ticket đã đóng</p>
+                    </div>
+                    <p className="text-xs font-medium text-slate-500">Ticket này đã kết thúc xử lý. Vui lòng mở Ticket mới nếu có yêu cầu phát sinh.</p>
+                  </div>
+                ) : (
+                  <div className="p-8 border-t border-slate-100 space-y-4">
+                    <div className="flex items-center justify-between">
+                      <div className="flex items-center gap-4">
+                        <button 
+                          onClick={() => setIsInternalNote(!isInternalNote)}
+                          className={`flex items-center gap-2 px-3 py-1.5 rounded-lg text-[10px] font-black uppercase tracking-wider transition-all ${
+                            isInternalNote 
+                              ? 'bg-amber-100 text-amber-700 ring-2 ring-amber-200' 
+                              : 'bg-slate-100 text-slate-500 hover:bg-slate-200'
+                          }`}
+                        >
+                          {isInternalNote ? <LockIcon size={12} /> : <UnlockIcon size={12} />}
+                          {isInternalNote ? 'Chế độ: Ghi chú nội bộ' : 'Chế độ: Phản hồi công khai'}
+                        </button>
+                        <p className="text-[10px] font-medium text-slate-400 italic">
+                          {isInternalNote 
+                            ? 'Doanh nghiệp sẽ KHÔNG nhìn thấy nội dung này.' 
+                            : 'Nội dung này sẽ được gửi tới tài khoản Doanh nghiệp.'}
+                        </p>
+                      </div>
+                    </div>
+                    <div className="relative">
+                      <textarea 
+                        rows={3}
+                        value={newComment}
+                        onChange={(e) => setNewComment(e.target.value)}
+                        placeholder={isInternalNote ? "Nhập ghi chú nghiệp vụ cho đồng nghiệp..." : "Nhập phản hồi cho doanh nghiệp..."}
+                        className={`w-full p-4 rounded-2xl text-sm font-bold outline-none border-2 transition-all resize-none ${
+                          isInternalNote 
+                            ? 'bg-amber-50 border-amber-100 focus:border-amber-300 text-amber-900' 
+                            : 'bg-slate-50 border-slate-100 focus:border-blue-400 text-slate-900'
+                        }`}
+                      />
+                      <button 
+                        onClick={() => {
+                          if (!newComment) return;
+                          toast.success('Đã gửi phản hồi');
+                          setNewComment('');
+                        }}
+                        className={`absolute bottom-4 right-4 p-3 rounded-xl text-white shadow-lg transition-all ${
+                          isInternalNote 
+                            ? 'bg-amber-600 hover:bg-amber-700 shadow-amber-600/20' 
+                            : 'bg-blue-600 hover:bg-blue-700 shadow-blue-600/20'
+                        }`}
+                      >
+                        <Send size={18} />
+                      </button>
+                    </div>
+                  </div>
+                )}
+              </div>
+            </motion.div>
+          </>
+        )}
+      </AnimatePresence>
+
+      {/* MFA Modal */}
+      <AnimatePresence>
+        {isMFAModalOpen && (
+          <>
+            <motion.div 
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              className="fixed inset-0 bg-slate-900/60 backdrop-blur-md z-[100]"
+            />
+            <motion.div 
+              initial={{ opacity: 0, scale: 0.9, y: 20 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              exit={{ opacity: 0, scale: 0.9, y: 20 }}
+              className="fixed top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[400px] bg-white rounded-[32px] shadow-2xl z-[110] overflow-hidden border border-slate-100"
+            >
+              <div className="p-8 text-center space-y-6">
+                <div className={`w-20 h-20 rounded-3xl mx-auto flex items-center justify-center ${
+                  mfaAction === 'lock' ? 'bg-red-50 text-red-600' : 'bg-emerald-50 text-emerald-600'
+                }`}>
+                  <ShieldAlert size={40} />
+                </div>
+                
+                <div className="space-y-2">
+                  <h3 className="text-xl font-black text-slate-900 uppercase tracking-tight">Xác thực thao tác nhạy cảm</h3>
+                  <p className="text-sm font-medium text-slate-500 leading-relaxed">
+                    Hành động {mfaAction === 'lock' ? 'Đình chỉ / Khóa' : 'Mở khóa'} doanh nghiệp yêu cầu xác thực đa yếu tố. Vui lòng nhập mật khẩu cấp 2.
+                  </p>
+                </div>
+
+                <div className="space-y-4">
+                  <div className="relative">
+                    <LockIcon className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400" size={18} />
+                    <input 
+                      type="password"
+                      value={mfaPassword}
+                      onChange={(e) => setMfaPassword(e.target.value)}
+                      placeholder="Nhập mật khẩu cấp 2 (Mặc định: 123456)"
+                      className="w-full pl-12 pr-4 py-4 bg-slate-50 border border-slate-100 rounded-2xl text-sm font-bold text-slate-900 outline-none focus:ring-2 ring-blue-100 transition-all"
+                    />
+                  </div>
+                  
+                  <div className="flex gap-3">
+                    <button 
+                      onClick={() => setIsMFAModalOpen(false)}
+                      className="flex-1 py-4 border-2 border-slate-100 text-slate-600 rounded-2xl font-black text-xs uppercase tracking-widest hover:bg-slate-50 transition-all"
+                    >
+                      Hủy
+                    </button>
+                    <button 
+                      onClick={handleMFAConfirm}
+                      className={`flex-1 py-4 text-white rounded-2xl font-black text-xs uppercase tracking-widest transition-all shadow-lg ${
+                        mfaAction === 'lock' ? 'bg-red-600 hover:bg-red-700 shadow-red-600/20' : 'bg-emerald-600 hover:bg-emerald-700 shadow-emerald-600/20'
+                      }`}
+                    >
+                      Xác nhận
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </motion.div>
+          </>
+        )}
+      </AnimatePresence>
+
       {/* Violation Detail Modal */}
       <AnimatePresence>
         {selectedViolation && (

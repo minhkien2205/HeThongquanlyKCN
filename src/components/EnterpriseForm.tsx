@@ -25,6 +25,7 @@ import { Enterprise, IndustrialZone } from '../types';
 import { MOCK_ZONES, MOCK_ENTERPRISES } from '../data/mockData';
 import { toast } from 'sonner';
 import { useAuth } from '../AuthContext';
+import { auditService } from '../services/auditService';
 
 interface EnterpriseFormProps {
   enterprise?: Enterprise;
@@ -173,13 +174,25 @@ export const EnterpriseForm: React.FC<EnterpriseFormProps> = ({ enterprise, onCl
       createdAt: formData.createdAt || new Date().toISOString()
     };
 
-    // Audit Log Simulation
-    if (isEditing) {
-      console.log(`[Audit Log] Cập nhật Doanh nghiệp: ${user?.username}, ${new Date().toISOString()}, MST: ${finalData.taxCode}`);
-      // In a real app, we'd diff the fields here
-    } else {
-      console.log(`[Audit Log] Thêm mới Doanh nghiệp: ${user?.username}, ${new Date().toISOString()}, MST: ${finalData.taxCode}`);
+    // Audit Log
+    const details: any[] = [];
+    if (isEditing && enterprise) {
+      if (enterprise.name !== finalData.name) details.push({ field: 'Tên DN', oldValue: enterprise.name, newValue: finalData.name });
+      if (enterprise.status !== finalData.status) details.push({ field: 'Trạng thái', oldValue: enterprise.status, newValue: finalData.status });
+      if (enterprise.industrialZoneId !== finalData.industrialZoneId) details.push({ field: 'Khu công nghiệp', oldValue: enterprise.industrialZoneName, newValue: finalData.industrialZoneName });
     }
+
+    auditService.addLog({
+      userId: user?.id || 'unknown',
+      userName: user?.fullName || 'Anonymous',
+      userEmail: user?.email,
+      action: isEditing ? 'Cập nhật' : 'Thêm mới',
+      module: 'Quản lý Doanh nghiệp',
+      summary: `${isEditing ? 'Cập nhật' : 'Thêm mới'} Doanh nghiệp: ${finalData.name}`,
+      status: 'success',
+      recordId: finalData.id,
+      details: details.length > 0 ? details : undefined
+    });
 
     onSave(finalData);
     toast.success(isEditing ? 'Cập nhật hồ sơ thành công' : 'Thêm mới hồ sơ thành công');

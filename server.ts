@@ -6,11 +6,18 @@ import crypto from "crypto";
 import dotenv from "dotenv";
 import { createServer } from "http";
 import { Server } from "socket.io";
+import fs from "fs";
 
 dotenv.config();
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
+
+// Ensure reports directory exists
+const REPORTS_DIR = path.join(process.cwd(), "temp_reports");
+if (!fs.existsSync(REPORTS_DIR)) {
+  fs.mkdirSync(REPORTS_DIR);
+}
 
 // Encryption settings
 const ENCRYPTION_KEY = process.env.ENCRYPTION_KEY || "0123456789abcdef0123456789abcdef"; // 32 chars
@@ -32,6 +39,82 @@ function encrypt(text: string) {
     throw new Error("Lỗi mã hóa dữ liệu nhạy cảm");
   }
 }
+
+// Simulated Message Queue for Reports
+interface ReportTask {
+  id: string;
+  type: string;
+  status: "pending" | "processing" | "completed" | "failed";
+  params: any;
+  user: {
+    id: string;
+    email: string;
+    ip: string;
+  };
+  filePath?: string;
+  createdAt: number;
+  completedAt?: number;
+}
+
+const reportQueue: ReportTask[] = [];
+const auditLogs: any[] = [];
+
+// Background worker for report generation
+setInterval(async () => {
+  const pendingTask = reportQueue.find(t => t.status === "pending");
+  if (pendingTask) {
+    pendingTask.status = "processing";
+    console.log(`Processing report: ${pendingTask.id} (${pendingTask.type})`);
+
+    // Simulate heavy task
+    setTimeout(() => {
+      const fileName = `report_${pendingTask.id}.pdf`;
+      const filePath = path.join(REPORTS_DIR, fileName);
+      
+      // Simulate PDF content with Watermark
+      const watermark = `USER: ${pendingTask.user.email} | IP: ${pendingTask.user.ip} | TIME: ${new Date().toLocaleString()}`;
+      const content = `REPORT TYPE: ${pendingTask.type}\nPARAMS: ${JSON.stringify(pendingTask.params)}\n\nWATERMARK: ${watermark}\n\n[SIMULATED PDF CONTENT]`;
+      
+      fs.writeFileSync(filePath, content);
+      
+      pendingTask.status = "completed";
+      pendingTask.filePath = fileName;
+      pendingTask.completedAt = Date.now();
+      
+      // Log audit
+      auditLogs.push({
+        id: crypto.randomUUID(),
+        userId: pendingTask.user.id,
+        userEmail: pendingTask.user.email,
+        reportType: pendingTask.type,
+        params: pendingTask.params,
+        ip: pendingTask.user.ip,
+        timestamp: Date.now(),
+        action: "EXPORT_COMPLETED"
+      });
+      
+      console.log(`Report completed: ${pendingTask.id}`);
+    }, 5000); // 5 second delay to simulate heavy task
+  }
+}, 2000);
+
+// Garbage Collection: Cleanup files older than 24 hours (simulated as 5 mins for testing)
+setInterval(() => {
+  const now = Date.now();
+  const EXPIRATION_MS = 5 * 60 * 1000; // 5 minutes for demo
+  
+  fs.readdir(REPORTS_DIR, (err, files) => {
+    if (err) return;
+    files.forEach(file => {
+      const filePath = path.join(REPORTS_DIR, file);
+      const stats = fs.statSync(filePath);
+      if (now - stats.mtimeMs > EXPIRATION_MS) {
+        fs.unlinkSync(filePath);
+        console.log(`Garbage Collection: Deleted expired report ${file}`);
+      }
+    });
+  });
+}, 60000); // Run every minute
 
 async function startServer() {
   const app = express();
@@ -68,6 +151,64 @@ async function startServer() {
   });
 
   // API routes
+  app.post("/api/reports/generate", (req, res) => {
+    const { type, params, user } = req.body;
+    const taskId = crypto.randomUUID();
+    
+    const newTask: ReportTask = {
+      id: taskId,
+      type,
+      params,
+      user: {
+        id: user.id,
+        email: user.email,
+        ip: req.ip || "unknown"
+      },
+      status: "pending",
+      createdAt: Date.now()
+    };
+    
+    reportQueue.push(newTask);
+    
+    // Log audit for request
+    auditLogs.push({
+      id: crypto.randomUUID(),
+      userId: user.id,
+      userEmail: user.email,
+      reportType: type,
+      params,
+      ip: req.ip || "unknown",
+      timestamp: Date.now(),
+      action: "EXPORT_REQUESTED"
+    });
+
+    res.json({ taskId, status: "pending" });
+  });
+
+  app.get("/api/reports/status/:id", (req, res) => {
+    const task = reportQueue.find(t => t.id === req.params.id);
+    if (!task) return res.status(404).json({ error: "Task not found" });
+    res.json(task);
+  });
+
+  app.get("/api/reports/download/:id", (req, res) => {
+    const task = reportQueue.find(t => t.id === req.params.id);
+    if (!task || task.status !== "completed" || !task.filePath) {
+      return res.status(404).json({ error: "Report not ready or not found" });
+    }
+    
+    const filePath = path.join(REPORTS_DIR, task.filePath);
+    if (!fs.existsSync(filePath)) {
+      return res.status(404).json({ error: "File expired or deleted" });
+    }
+
+    res.download(filePath, `Bao_cao_${task.type}_${task.id}.pdf`);
+  });
+
+  app.get("/api/reports/audit-logs", (req, res) => {
+    res.json(auditLogs);
+  });
+
   app.post("/api/config/save", (req, res) => {
     try {
       const { config } = req.body;

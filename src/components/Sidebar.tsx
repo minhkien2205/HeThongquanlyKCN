@@ -12,7 +12,10 @@ import {
   Bot, 
   ScanText, 
   BarChart3, 
-  Settings 
+  Settings,
+  FileSearch,
+  TrendingUp,
+  History
 } from 'lucide-react';
 import { ActiveTab } from '../types';
 import { useAuth } from '../AuthContext';
@@ -33,8 +36,9 @@ const MENU_ITEMS = [
   { id: 'safety', label: 'An toàn & Sự cố', icon: ShieldAlert },
   { id: 'g2b', label: 'Cổng G2B / Ticketing', icon: MessageSquare },
   { id: 'chatbot', label: 'AI Chatbot', icon: Bot },
+  { id: 'ai_correction', label: 'Hiệu đính AI', icon: FileSearch },
   { id: 'ocr', label: 'AI OCR Hồ sơ', icon: ScanText },
-  { id: 'bi', label: 'Báo cáo & BI', icon: BarChart3 },
+  { id: 'bi', label: 'Báo cáo & BI ', icon: BarChart3 },
   { id: 'system_admin', label: 'Quản trị hệ thống', icon: Settings },
   { id: 'drafts', label: 'Bản nháp', icon: FileText },
 ];

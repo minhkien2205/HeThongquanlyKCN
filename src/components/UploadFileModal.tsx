@@ -5,7 +5,8 @@ import {
   FileText, 
   CheckCircle2, 
   X, 
-  FileUp
+  FileUp,
+  Download
 } from 'lucide-react';
 import { OCRRecord } from '../types';
 import { toast } from 'sonner';

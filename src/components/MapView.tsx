@@ -316,7 +316,7 @@ export const MapView: React.FC<MapViewProps> = ({
           ha_tang_ky_thuat: formData.ha_tang_ky_thuat.split(',').map(s => s.trim()).filter(s => s),
           nganh_nghe_thu_hut: formData.nganh_nghe_thu_hut.split(',').map(s => s.trim()).filter(s => s),
           last_updated: new Date().toISOString(),
-          trang_thai: formData.dien_tich_trong_ha / formData.tong_dien_tich_ha > 0.5 ? 'active' : 'implementing'
+          trang_thai: (formData.dien_tich_trong_ha / formData.tong_dien_tich_ha > 0.5 ? 'active' : 'implementing') as IndustrialZone['trang_thai']
         };
       }
       return z;
@@ -982,7 +982,7 @@ export const MapView: React.FC<MapViewProps> = ({
           {!selectedZone && !selectedPlot && !selectedPoint && (
             <div className="p-4 space-y-3">
               {filteredZones.map((zone) => {
-                const isUnderConstruction = zone.trang_thai === 'inactive' || zone.ten_kcn.includes('Nam Sơn') || zone.ten_kcn.includes('Gia Bình');
+                const isUnderConstruction = zone.trang_thai === 'draft' || zone.ten_kcn.includes('Nam Sơn') || zone.ten_kcn.includes('Gia Bình');
                 
                 return (
                   <motion.div

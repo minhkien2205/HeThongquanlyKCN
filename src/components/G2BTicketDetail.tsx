@@ -7,7 +7,8 @@ import {
   Download, Printer, Share2, MoreVertical, CheckSquare,
   Wrench, FileSignature, ExternalLink, MessageSquare, Loader2
 } from 'lucide-react';
-import { TicketG2B, User as UserType } from '../types';
+import { TicketG2B, User as UserType, SLARule } from '../types';
+import { MOCK_SLA_RULES } from '../data/mockData';
 import { toast } from 'sonner';
 import { clsx, type ClassValue } from 'clsx';
 import { twMerge } from 'tailwind-merge';
@@ -15,6 +16,32 @@ import { twMerge } from 'tailwind-merge';
 function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs));
 }
+
+// SLA Calculation Helper
+const getSLAStatus = (ticket: TicketG2B, rules: SLARule[], now: number = Date.now()) => {
+  if (ticket.status === 'Hoàn thành') return { status: 'normal', remaining: 0, text: 'Đã hoàn thành' };
+  
+  const rule = rules.find(r => r.ticketType === ticket.category && r.status === 'active');
+  if (!rule) return { status: 'normal', remaining: 0, text: 'Không có SLA' };
+
+  const startTime = new Date(ticket.slaStartTime || ticket.date).getTime();
+  
+  let elapsed = ticket.slaAccumulatedTime || 0;
+  if (ticket.status !== 'Chờ bổ sung') {
+    elapsed += (now - startTime);
+  }
+
+  const commitmentMs = rule.commitmentTime * 60 * 60 * 1000;
+  const reminderMs = rule.reminderTime * 60 * 60 * 1000;
+  const remaining = commitmentMs - elapsed;
+
+  if (remaining < 0) {
+    return { status: 'overdue', remaining, text: `Quá hạn ${Math.abs(Math.floor(remaining / (60 * 60 * 1000)))}h` };
+  } else if (remaining <= reminderMs) {
+    return { status: 'warning', remaining, text: `Còn ${Math.floor(remaining / (60 * 60 * 1000))}h` };
+  }
+  return { status: 'normal', remaining, text: `Còn ${Math.floor(remaining / (60 * 60 * 1000))}h` };
+};
 
 interface G2BTicketDetailProps {
   ticket: TicketG2B;
@@ -28,8 +55,16 @@ const G2BTicketDetail: React.FC<G2BTicketDetailProps> = ({ ticket, user, onClose
   const [message, setMessage] = useState('');
   const [isSending, setIsSending] = useState(false);
   const [isProcessingAction, setIsProcessingAction] = useState(false);
+  const [currentTime, setCurrentTime] = useState(Date.now());
   const chatEndRef = useRef<HTMLDivElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    const interval = setInterval(() => {
+      setCurrentTime(Date.now());
+    }, 60000); // Update every minute
+    return () => clearInterval(interval);
+  }, []);
 
   // US 09.03: Ràng buộc Phân tuyến Phòng ban
   const canAccess = () => {
@@ -154,9 +189,16 @@ const G2BTicketDetail: React.FC<G2BTicketDetailProps> = ({ ticket, user, onClose
         toast.dismiss();
         toast.success('Đồng bộ Cổng DVC Quốc gia thành công');
         
+        const now = new Date().getTime();
+        const startTime = new Date(ticket.slaStartTime || ticket.date).getTime();
+        const finalAccumulated = ticket.status === 'Chờ bổ sung' 
+          ? (ticket.slaAccumulatedTime || 0) 
+          : (ticket.slaAccumulatedTime || 0) + (now - startTime);
+
         const updatedTicket: TicketG2B = {
           ...ticket,
           status: 'Hoàn thành',
+          slaAccumulatedTime: finalAccumulated,
           updatedAt: new Date().toISOString(),
           timeline: [
             { status: 'Hoàn thành', date: new Date().toISOString(), note: 'Đã ký số và trả kết quả qua Cổng DVC Quốc gia', user: user?.fullName },
@@ -197,9 +239,16 @@ const G2BTicketDetail: React.FC<G2BTicketDetailProps> = ({ ticket, user, onClose
       return;
     }
 
+    const now = new Date().getTime();
+    const startTime = new Date(ticket.slaStartTime || ticket.date).getTime();
+    const finalAccumulated = ticket.status === 'Chờ bổ sung' 
+      ? (ticket.slaAccumulatedTime || 0) 
+      : (ticket.slaAccumulatedTime || 0) + (now - startTime);
+
     const updatedTicket: TicketG2B = {
       ...ticket,
       status: 'Hoàn thành',
+      slaAccumulatedTime: finalAccumulated,
       updatedAt: new Date().toISOString(),
       timeline: [
         { status: 'Hoàn thành', date: new Date().toISOString(), note: 'Đã đóng Ticket thủ công', user: user?.fullName },
@@ -288,6 +337,22 @@ const G2BTicketDetail: React.FC<G2BTicketDetailProps> = ({ ticket, user, onClose
                   <div className="flex items-center justify-between text-sm">
                     <span className="text-slate-500">Ngày gửi:</span>
                     <span className="font-bold text-slate-700">{new Date(ticket.date).toLocaleDateString('vi-VN')}</span>
+                  </div>
+                  <div className="flex items-center justify-between text-sm">
+                    <span className="text-slate-500">SLA:</span>
+                    <div className="flex items-center gap-1.5">
+                      <Clock size={14} className={cn(
+                        getSLAStatus(ticket, MOCK_SLA_RULES, currentTime).status === 'overdue' ? "text-red-500" :
+                        getSLAStatus(ticket, MOCK_SLA_RULES, currentTime).status === 'warning' ? "text-amber-500" :
+                        "text-slate-400"
+                      )} />
+                      <span className={cn(
+                        "font-bold",
+                        getSLAStatus(ticket, MOCK_SLA_RULES, currentTime).status === 'overdue' ? "text-red-600" :
+                        getSLAStatus(ticket, MOCK_SLA_RULES, currentTime).status === 'warning' ? "text-amber-600" :
+                        "text-slate-700"
+                      )}>{getSLAStatus(ticket, MOCK_SLA_RULES, currentTime).text}</span>
+                    </div>
                   </div>
                 </div>
               </div>
@@ -378,11 +443,50 @@ const G2BTicketDetail: React.FC<G2BTicketDetailProps> = ({ ticket, user, onClose
                 {ticket.category === 'Hành chính' && (
                   <>
                     <button 
-                      onClick={() => toast.info('Đã gửi yêu cầu bổ sung hồ sơ cho doanh nghiệp')}
-                      className="px-4 py-2 bg-amber-50 text-amber-700 rounded-xl text-xs font-bold border border-amber-100 hover:bg-amber-100 transition-all flex items-center gap-2"
+                      onClick={() => {
+                        const now = new Date().getTime();
+                        const startTime = new Date(ticket.slaStartTime || ticket.date).getTime();
+                        const updatedTicket: TicketG2B = {
+                          ...ticket,
+                          status: 'Chờ bổ sung',
+                          slaPausedAt: new Date().toISOString(),
+                          slaAccumulatedTime: (ticket.slaAccumulatedTime || 0) + (now - startTime),
+                          updatedAt: new Date().toISOString(),
+                          timeline: [
+                            { status: 'Chờ bổ sung', date: new Date().toISOString(), note: 'Yêu cầu doanh nghiệp bổ sung hồ sơ', user: user?.fullName },
+                            ...ticket.timeline
+                          ]
+                        };
+                        onUpdate(updatedTicket);
+                        toast.success('Đã gửi yêu cầu bổ sung hồ sơ cho doanh nghiệp và tạm dừng SLA');
+                      }}
+                      disabled={ticket.status === 'Chờ bổ sung'}
+                      className="px-4 py-2 bg-amber-50 text-amber-700 rounded-xl text-xs font-bold border border-amber-100 hover:bg-amber-100 transition-all flex items-center gap-2 disabled:opacity-50"
                     >
                       <ArrowRight size={14} /> Yêu cầu bổ sung hồ sơ
                     </button>
+                    {ticket.status === 'Chờ bổ sung' && (
+                      <button 
+                        onClick={() => {
+                          const updatedTicket: TicketG2B = {
+                            ...ticket,
+                            status: 'Đang xử lý',
+                            slaPausedAt: undefined,
+                            slaStartTime: new Date().toISOString(),
+                            updatedAt: new Date().toISOString(),
+                            timeline: [
+                              { status: 'Đang xử lý', date: new Date().toISOString(), note: 'Doanh nghiệp đã bổ sung hồ sơ, tiếp tục xử lý', user: user?.fullName },
+                              ...ticket.timeline
+                            ]
+                          };
+                          onUpdate(updatedTicket);
+                          toast.success('Đã tiếp tục xử lý và rã đông SLA');
+                        }}
+                        className="px-4 py-2 bg-blue-50 text-blue-700 rounded-xl text-xs font-bold border border-blue-100 hover:bg-blue-100 transition-all flex items-center gap-2"
+                      >
+                        <Clock size={14} /> Tiếp tục xử lý
+                      </button>
+                    )}
                     <button 
                       onClick={handleSignAndSync}
                       disabled={isProcessingAction}

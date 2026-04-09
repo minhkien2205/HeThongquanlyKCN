@@ -15,14 +15,16 @@ import {
   Mail, 
   Phone, 
   Hash,
-  ArrowLeft
+  ArrowLeft,
+  History as HistoryIcon
 } from 'lucide-react';
 import { motion } from 'motion/react';
-import { IndustrialZone, UserRole, LandPlot } from '../types';
+import { IndustrialZone, UserRole, LandPlot, Enterprise } from '../types';
 import { PieChart, Pie, Cell, ResponsiveContainer, Tooltip, Legend } from 'recharts';
 import { LandPlotTab } from './LandPlotTab';
 import { LeaseContractTab } from './LeaseContractTab';
 import { toast } from 'sonner';
+import { useAuth } from '../AuthContext';
 
 interface IndustrialZoneDetailProps {
   zone: IndustrialZone;
@@ -30,6 +32,7 @@ interface IndustrialZoneDetailProps {
   onBack: () => void;
   onEdit: (zone: IndustrialZone) => void;
   onViewOnMap: (zone: IndustrialZone | LandPlot) => void;
+  onViewEnterprise?: (enterprise: Enterprise) => void;
 }
 
 type TabType = 'overview' | 'plots' | 'contracts' | 'enterprises' | 'legal';
@@ -39,8 +42,10 @@ export const IndustrialZoneDetail: React.FC<IndustrialZoneDetailProps> = ({
   role, 
   onBack, 
   onEdit, 
-  onViewOnMap 
+  onViewOnMap,
+  onViewEnterprise
 }) => {
+  const { user } = useAuth();
   const [zone, setZone] = useState<IndustrialZone>(initialZone);
   const [activeTab, setActiveTab] = useState<TabType>('overview');
 
@@ -194,7 +199,7 @@ export const IndustrialZoneDetail: React.FC<IndustrialZoneDetailProps> = ({
             </div>
             <div>
               <div className="flex items-center gap-3">
-                <h1 className="text-3xl font-black text-slate-900 tracking-tight">{zone.ten_kcn}</h1>
+                <h1 className="text-[28px] font-black text-slate-900 tracking-tight font-verdana not-italic">{zone.ten_kcn}</h1>
                 <span className={`px-2 py-1 rounded-md text-[10px] font-bold uppercase tracking-wider ${
                   zone.trang_thai === 'active' ? 'bg-emerald-100 text-emerald-700' : 
                   zone.trang_thai === 'implementing' ? 'bg-blue-100 text-blue-700' : 
@@ -226,6 +231,17 @@ export const IndustrialZoneDetail: React.FC<IndustrialZoneDetailProps> = ({
               <MapPin size={16} />
               Xem trên bản đồ
             </button>
+            {user?.role === 'admin' && (
+              <button 
+                onClick={() => {
+                  toast.info('Đang chuyển đến tab Bảo mật & Audit...');
+                }}
+                className="flex items-center gap-2 px-4 py-2 bg-white border border-slate-200 rounded-lg text-sm font-bold text-slate-700 hover:bg-slate-50 transition-all shadow-sm"
+              >
+                <HistoryIcon size={16} />
+                Lịch sử Audit
+              </button>
+            )}
             {(role === 'admin' || role === 'can_bo') && !zone.is_example && (
               <button 
                 onClick={() => onEdit(zone)}
@@ -296,7 +312,18 @@ export const IndustrialZoneDetail: React.FC<IndustrialZoneDetailProps> = ({
               <tbody className="divide-y divide-slate-100">
                 {(zone.enterprises || []).map((ent) => (
                   <tr key={ent.id} className="hover:bg-slate-50 transition-colors">
-                    <td className="px-6 py-4 font-bold text-slate-900">{ent.name}</td>
+                    <td className="px-6 py-4">
+                      <button 
+                        onClick={() => {
+                          // In a real app, we'd fetch the full enterprise object
+                          // For now, we'll pass what we have or mock it
+                          onViewEnterprise?.(ent as any);
+                        }}
+                        className="font-bold text-slate-900 hover:text-blue-600 transition-colors text-left"
+                      >
+                        {ent.name}
+                      </button>
+                    </td>
                     <td className="px-6 py-4 text-sm text-slate-600">{ent.type}</td>
                     <td className="px-6 py-4 text-sm text-slate-600">{ent.investment_capital} tỷ VNĐ</td>
                     <td className="px-6 py-4 text-sm text-slate-600">{ent.land_area} ha</td>

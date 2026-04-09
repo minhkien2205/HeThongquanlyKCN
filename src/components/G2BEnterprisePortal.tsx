@@ -4,7 +4,8 @@ import {
   Plus, Search, MessageSquare, Send, Paperclip, Clock, 
   CheckCircle2, AlertCircle, Loader2, Bot, User, 
   ChevronRight, Filter, MoreHorizontal, X, FileText,
-  ShieldCheck, ArrowRight, ExternalLink, Zap
+  ShieldCheck, ArrowRight, ExternalLink, Zap, Star,
+  ThumbsUp, ThumbsDown, MessageCircle
 } from 'lucide-react';
 import { useAuth } from '../AuthContext';
 import { TicketG2B, AIChatMessage } from '../types';
@@ -18,6 +19,141 @@ function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs));
 }
 
+// Background Job Simulation for DVC Sync
+const syncToNationalDVCPortal = async (ticketId: string, csat: any) => {
+  console.log(`[Queue] Adding CSAT sync task for ticket ${ticketId} to Message Queue (RabbitMQ/Hangfire)...`);
+  
+  // Simulate background processing
+  setTimeout(async () => {
+    console.log(`[Background Job] Processing CSAT sync for ${ticketId}...`);
+    let retries = 3;
+    let success = false;
+    
+    while (retries > 0 && !success) {
+      try {
+        // Simulate API call to National DVC Portal
+        console.log(`[API] Calling National DVC Portal API (Attempt ${4 - retries})...`);
+        await new Promise(resolve => setTimeout(resolve, 1000));
+        
+        if (Math.random() > 0.2) { // 80% success rate
+          success = true;
+          console.log(`[Background Job] Successfully synced CSAT for ${ticketId} to National DVC Portal.`);
+        } else {
+          throw new Error('Network timeout or DVC Portal maintenance');
+        }
+      } catch (err) {
+        retries--;
+        console.warn(`[Background Job] Sync failed for ${ticketId}. Retries left: ${retries}`);
+        if (retries === 0) {
+          console.error(`[Background Job] Failed to sync CSAT for ${ticketId} after 3 attempts.`);
+        }
+      }
+    }
+  }, 2000);
+};
+
+const CSATModal: React.FC<{
+  ticket: TicketG2B;
+  onClose: () => void;
+  onSubmit: (rating: number, comment: string) => void;
+  onSkip: () => void;
+}> = ({ ticket, onClose, onSubmit, onSkip }) => {
+  const [rating, setRating] = useState<number>(0);
+  const [hoverRating, setHoverRating] = useState<number>(0);
+  const [comment, setComment] = useState('');
+
+  const getRatingLabel = (r: number) => {
+    switch (r) {
+      case 1: return 'Rất không hài lòng';
+      case 2: return 'Không hài lòng';
+      case 3: return 'Bình thường';
+      case 4: return 'Hài lòng';
+      case 5: return 'Rất hài lòng';
+      default: return 'Vui lòng chọn mức độ hài lòng';
+    }
+  };
+
+  return (
+    <div className="fixed inset-0 z-[200] flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-md">
+      <motion.div
+        initial={{ opacity: 0, scale: 0.9, y: 20 }}
+        animate={{ opacity: 1, scale: 1, y: 0 }}
+        className="bg-white rounded-[32px] shadow-2xl w-full max-w-md overflow-hidden"
+      >
+        <div className="p-8 text-center">
+          <div className="w-20 h-20 bg-indigo-100 rounded-3xl flex items-center justify-center text-indigo-600 mx-auto mb-6">
+            <ThumbsUp size={40} />
+          </div>
+          <h2 className="text-2xl font-black text-slate-900 tracking-tight mb-2">Đánh giá dịch vụ</h2>
+          <p className="text-slate-500 text-sm font-medium mb-8">
+            Yêu cầu <span className="font-bold text-indigo-600">#{ticket.id}</span> đã hoàn thành. 
+            Vui lòng dành chút thời gian để đánh giá chất lượng phục vụ của chúng tôi.
+          </p>
+
+          {/* Star Rating */}
+          <div className="flex flex-col items-center gap-4 mb-8">
+            <div className="flex items-center gap-2">
+              {[1, 2, 3, 4, 5].map((star) => (
+                <button
+                  key={star}
+                  onMouseEnter={() => setHoverRating(star)}
+                  onMouseLeave={() => setHoverRating(0)}
+                  onClick={() => setRating(star)}
+                  className="transition-transform hover:scale-125 active:scale-95"
+                >
+                  <Star 
+                    size={40} 
+                    className={cn(
+                      "transition-colors",
+                      (hoverRating || rating) >= star 
+                        ? "fill-amber-400 text-amber-400" 
+                        : "text-slate-200"
+                    )}
+                  />
+                </button>
+              ))}
+            </div>
+            <span className={cn(
+              "text-sm font-bold uppercase tracking-wider",
+              rating > 0 ? "text-amber-600" : "text-slate-400"
+            )}>
+              {getRatingLabel(hoverRating || rating)}
+            </span>
+          </div>
+
+          {/* Comment Box */}
+          <div className="space-y-2 text-left mb-8">
+            <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest px-1">Ý kiến góp ý tự do</label>
+            <textarea 
+              rows={3}
+              placeholder="Nhập ý kiến của bạn để chúng tôi cải thiện dịch vụ tốt hơn..."
+              className="w-full px-5 py-4 bg-slate-50 border-2 border-transparent focus:border-indigo-500 focus:bg-white rounded-2xl text-sm text-slate-900 transition-all outline-none resize-none"
+              value={comment}
+              onChange={(e) => setComment(e.target.value)}
+            />
+          </div>
+
+          <div className="flex flex-col gap-3">
+            <button
+              disabled={rating === 0}
+              onClick={() => onSubmit(rating, comment)}
+              className="w-full py-4 bg-indigo-600 text-white rounded-2xl font-bold text-sm hover:bg-indigo-700 shadow-lg shadow-indigo-600/20 transition-all disabled:opacity-50 disabled:shadow-none"
+            >
+              Gửi đánh giá & Hoàn tất
+            </button>
+            <button
+              onClick={onSkip}
+              className="w-full py-4 bg-white text-slate-500 rounded-2xl font-bold text-sm hover:bg-slate-50 transition-all"
+            >
+              Bỏ qua
+            </button>
+          </div>
+        </div>
+      </motion.div>
+    </div>
+  );
+};
+
 const G2BEnterprisePortal: React.FC = () => {
   const { user } = useAuth();
   const [tickets, setTickets] = useState<TicketG2B[]>([]);
@@ -26,6 +162,70 @@ const G2BEnterprisePortal: React.FC = () => {
   const [selectedTicket, setSelectedTicket] = useState<TicketG2B | null>(null);
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
   const [isAIChatOpen, setIsAIChatOpen] = useState(false);
+  
+  // CSAT State
+  const [showCSAT, setShowCSAT] = useState(false);
+  const [csatTicket, setCsatTicket] = useState<TicketG2B | null>(null);
+
+  useEffect(() => {
+    if (selectedTicket && 
+        selectedTicket.status === 'Hoàn thành' && 
+        selectedTicket.category === 'Hành chính' && 
+        !selectedTicket.csat && 
+        !selectedTicket.isCsatSkipped) {
+      setShowCSAT(true);
+      setCsatTicket(selectedTicket);
+    }
+  }, [selectedTicket]);
+
+  const handleCSATSubmit = (rating: number, comment: string) => {
+    if (!csatTicket) return;
+
+    // Backend check: Prevent re-evaluation (Simulated)
+    if (csatTicket.csat) {
+      toast.error('Ticket này đã được đánh giá và ghi nhận. Dữ liệu không thể thay đổi.');
+      setShowCSAT(false);
+      return;
+    }
+
+    const updatedTicket: TicketG2B = {
+      ...csatTicket,
+      csat: {
+        rating,
+        comment,
+        submittedAt: new Date().toISOString(),
+        isSyncedToDVC: false,
+        dvcSyncRetryCount: 0
+      }
+    };
+
+    // Update local state
+    setTickets(prev => prev.map(t => t.id === updatedTicket.id ? updatedTicket : t));
+    setSelectedTicket(updatedTicket);
+    setShowCSAT(false);
+
+    // US 09.05: Audit Trail & Sync Simulation
+    console.log(`[Audit Trail] User ${user?.username} submitted CSAT for ticket ${csatTicket.id}: Rating=${rating}, Comment="${comment}" at ${new Date().toISOString()}`);
+    console.log(`[Queue] CSAT data for ticket ${csatTicket.id} added to synchronization queue for National DVC Portal.`);
+
+    // Trigger Background Job for DVC Sync
+    syncToNationalDVCPortal(updatedTicket.id, updatedTicket.csat);
+
+    toast.success('Cảm ơn bạn đã đánh giá! Dữ liệu đang được đồng bộ lên Cổng DVC Quốc gia.');
+  };
+
+  const handleCSATSkip = () => {
+    if (!csatTicket) return;
+
+    const updatedTicket: TicketG2B = {
+      ...csatTicket,
+      isCsatSkipped: true
+    };
+
+    setTickets(prev => prev.map(t => t.id === updatedTicket.id ? updatedTicket : t));
+    setSelectedTicket(updatedTicket);
+    setShowCSAT(false);
+  };
   
   // AI Chat State
   const [chatMessages, setChatMessages] = useState<AIChatMessage[]>([
@@ -109,8 +309,8 @@ const G2BEnterprisePortal: React.FC = () => {
         content: response.text || 'Xin lỗi, tôi không thể trả lời câu hỏi này ngay bây giờ.',
         timestamp: new Date().toISOString(),
         citations: [
-          { title: 'Nghị định 35/2022/NĐ-CP về quản lý KCN và KKT', url: '#' },
-          { title: 'Thông tư 06/2020/TT-BKHĐT', url: '#' }
+          { id: '1', title: 'Nghị định 35/2022/NĐ-CP về quản lý KCN và KKT', recordId: 'ref-1', url: '#' },
+          { id: '2', title: 'Thông tư 06/2020/TT-BKHĐT', recordId: 'ref-2', url: '#' }
         ]
       };
 
@@ -211,7 +411,7 @@ const G2BEnterprisePortal: React.FC = () => {
       {/* Header */}
       <div className="bg-white border-b border-slate-200 px-8 py-6 flex items-center justify-between shrink-0">
         <div>
-          <h1 className="text-2xl font-black text-slate-900 tracking-tight flex items-center gap-3">
+          <h1 className="text-2xl font-black text-slate-900 tracking-tight flex items-center gap-3 font-verdana not-italic">
             <ShieldCheck className="text-indigo-600" size={28} />
             CỔNG DỊCH VỤ CÔNG G2B
           </h1>
@@ -717,6 +917,18 @@ const G2BEnterprisePortal: React.FC = () => {
               </div>
             </motion.div>
           </div>
+        )}
+      </AnimatePresence>
+      
+      {/* CSAT Modal */}
+      <AnimatePresence>
+        {showCSAT && csatTicket && (
+          <CSATModal 
+            ticket={csatTicket}
+            onClose={() => setShowCSAT(false)}
+            onSubmit={handleCSATSubmit}
+            onSkip={handleCSATSkip}
+          />
         )}
       </AnimatePresence>
     </div>

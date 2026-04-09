@@ -1,4 +1,4 @@
-import { IndustrialZone, TicketG2B, EnvAlert, User, Role, MasterDataCategory, MasterDataItem, SystemConfig, GISLayerPoint, LandPlot, Enterprise, InvestmentProject, AuditLog, SLARule, NotificationTemplate, LegalRecord, ComplianceRecord, OCRRecord, Folder } from '../types';
+import { IndustrialZone, TicketG2B, EnvAlert, User, Role, MasterDataCategory, MasterDataItem, SystemConfig, GISLayerPoint, LandPlot, Enterprise, InvestmentProject, AuditLog, SLARule, NotificationTemplate, NotificationJob, NotificationLog, LegalRecord, ComplianceRecord, OCRRecord, Folder, ComplianceAlert, ComplianceTicket } from '../types';
 
 export const MOCK_LEGAL_RECORDS: LegalRecord[] = [
   {
@@ -227,353 +227,66 @@ export const MOCK_COMPLIANCE_RECORDS: ComplianceRecord[] = [
   }
 ];
 
-export const MOCK_OCR_RECORDS: OCRRecord[] = [
-  {
-    id: 'ocr1',
-    recordCode: 'IRC-2024-001',
-    recordName: 'Giấy chứng nhận đăng ký đầu tư',
-    fileName: 'Giay_chung_nhan_dau_tu_Samsung.pdf',
-    fileFormat: 'PDF',
-    fileSize: '2.4 MB',
-    uploader: 'Nguyễn Văn A',
-    version: 'v1.0',
-    type: 'IRC',
-    folderId: 'f105',
-    linkedObject: {
-      id: 'e1',
-      name: 'Samsung Electronics Việt Nam',
-      type: 'ENTERPRISE'
-    },
-    documentNumber: '1234567890',
-    expiryDate: '15/1/2074',
-    status: 'Hợp lệ',
-    ocrResult: 'Thành công',
-    createdAt: '2024-01-15T08:00:00Z',
-    updatedAt: '2024-01-15T08:30:00Z'
-  },
-  {
-    id: 'ocr2',
-    recordCode: 'ERC-2024-002',
-    recordName: 'Giấy chứng nhận đăng ký doanh nghiệp',
-    fileName: 'Giay_phep_kinh_doanh_Samsung.jpg',
-    fileFormat: 'JPG',
-    fileSize: '1.2 MB',
-    uploader: 'Trần Thị B',
-    version: 'v1.1',
-    type: 'ERC',
-    folderId: 'f105',
-    linkedObject: {
-      id: 'e1',
-      name: 'Samsung Electronics Việt Nam',
-      type: 'ENTERPRISE'
-    },
-    documentNumber: '0987654321',
-    expiryDate: 'N/A',
-    status: 'Hợp lệ',
-    ocrResult: 'Cần kiểm tra',
-    createdAt: '2024-02-10T09:00:00Z',
-    updatedAt: '2024-02-10T09:45:00Z'
-  },
-  {
-    id: 'ocr3',
-    recordCode: 'PCCC-2024-003',
-    recordName: 'Văn bản nghiệm thu PCCC',
-    fileName: 'Nghiem_thu_PCCC_Foxconn.pdf',
-    fileFormat: 'PDF',
-    fileSize: '3.8 MB',
-    uploader: 'Lê Văn C',
-    version: 'v1.0',
-    type: 'PCCC_NghiemThu',
-    folderId: 'f108',
-    linkedObject: {
-      id: 'e2',
-      name: 'Foxconn (Hồng Hải)',
-      type: 'ENTERPRISE'
-    },
-    documentNumber: '55/NT-PCCC',
-    expiryDate: '1/2/2025',
-    status: 'Sắp hết hạn',
-    ocrResult: 'Thành công',
-    createdAt: '2024-03-01T10:00:00Z',
-    updatedAt: '2024-03-01T10:20:00Z'
-  },
-  {
-    id: 'ocr4',
-    recordCode: 'GPXD-2024-004',
-    recordName: 'Giấy phép xây dựng - Nhà máy Pegatron',
-    fileName: 'Giay_phep_xay_dung_Pegatron.pdf',
-    fileFormat: 'PDF',
-    fileSize: '5.1 MB',
-    uploader: 'Nguyễn Văn A',
-    version: 'v2.0',
-    type: 'GPXD',
-    folderId: 'f3',
-    linkedObject: {
-      id: 'e3',
-      name: 'Pegatron Vietnam',
-      type: 'ENTERPRISE'
-    },
-    documentNumber: '88/GPXD',
-    expiryDate: '10/5/2022',
-    status: 'Hết hạn',
-    ocrResult: 'Thành công',
-    createdAt: '2022-05-10T14:00:00Z',
-    updatedAt: '2022-05-10T14:30:00Z'
-  },
-  {
-    id: 'ocr5',
-    recordCode: 'DTM-2024-005',
-    recordName: 'Báo cáo đánh giá tác động môi trường',
-    fileName: 'Bao_cao_DTM_Samsung_Q1.pdf',
-    fileFormat: 'PDF',
-    fileSize: '12.5 MB',
-    uploader: 'Nguyễn Văn A',
-    version: 'v1.0',
-    type: 'DTM',
-    folderId: 'f105',
-    linkedObject: {
-      id: 'e1',
-      name: 'Samsung Electronics Việt Nam',
-      type: 'ENTERPRISE'
-    },
-    documentNumber: '123/BC-DTM',
-    expiryDate: '15/1/2029',
-    status: 'Hợp lệ',
-    ocrResult: 'Thành công',
-    createdAt: '2024-03-20T09:00:00Z',
-    updatedAt: '2024-03-20T09:30:00Z'
-  },
-  {
-    id: 'ocr6',
-    recordCode: 'XT-2024-006',
-    recordName: 'Giấy phép xả thải vào nguồn nước',
-    fileName: 'Giay_phep_xa_thai_Foxconn.pdf',
-    fileFormat: 'PDF',
-    fileSize: '4.2 MB',
-    uploader: 'Trần Thị B',
-    version: 'v1.2',
-    type: 'WaterLicense',
-    folderId: 'f108',
-    linkedObject: {
-      id: 'e2',
-      name: 'Foxconn (Hồng Hải)',
-      type: 'ENTERPRISE'
-    },
-    documentNumber: '456/GP-XT',
-    expiryDate: '20/12/2026',
-    status: 'Hợp lệ',
-    ocrResult: 'Thành công',
-    createdAt: '2024-03-21T10:00:00Z',
-    updatedAt: '2024-03-21T10:45:00Z'
-  },
-  {
-    id: 'ocr7',
-    recordCode: 'LD-2024-007',
-    recordName: 'Hợp đồng thuê đất - Lô A1-2',
-    fileName: 'Hop_dong_thue_dat_Pegatron.pdf',
-    fileFormat: 'PDF',
-    fileSize: '8.7 MB',
-    uploader: 'Lê Văn C',
-    version: 'v1.0',
-    type: 'LandLease',
-    folderId: 'f3',
-    linkedObject: {
-      id: 'e3',
-      name: 'Pegatron Vietnam',
-      type: 'ENTERPRISE'
-    },
-    documentNumber: 'HĐ-01/2024/VSIP',
-    expiryDate: '15/3/2074',
-    status: 'Hợp lệ',
-    ocrResult: 'Thành công',
-    createdAt: '2024-03-22T11:00:00Z',
-    updatedAt: '2024-03-22T11:30:00Z'
-  },
-  {
-    id: 'ocr8',
-    recordCode: 'BC-2024-008',
-    recordName: 'Báo cáo tài chính kiểm toán 2023',
-    fileName: 'BCTC_2023_Samsung_Signed.pdf',
-    fileFormat: 'PDF',
-    fileSize: '15.2 MB',
-    uploader: 'Nguyễn Văn A',
-    version: 'v1.0',
-    type: 'FinancialReport',
-    folderId: 'f106',
-    linkedObject: {
-      id: 'e1',
-      name: 'Samsung Electronics Việt Nam',
-      type: 'ENTERPRISE'
-    },
-    documentNumber: 'BC-2023/SEV',
-    expiryDate: 'N/A',
-    status: 'Hợp lệ',
-    ocrResult: 'Thành công',
-    createdAt: '2024-03-23T14:00:00Z',
-    updatedAt: '2024-03-23T15:00:00Z'
-  },
-  {
-    id: 'ocr9',
-    recordCode: 'PCCC-2024-009',
-    recordName: 'Giấy chứng nhận thẩm duyệt thiết kế PCCC',
-    fileName: 'Tham_duyet_PCCC_Foxconn_Xuong_C.pdf',
-    fileFormat: 'PDF',
-    fileSize: '6.4 MB',
-    uploader: 'Trần Thị B',
-    version: 'v1.0',
-    type: 'PCCC_Design',
-    folderId: 'f108',
-    linkedObject: {
-      id: 'e2',
-      name: 'Foxconn (Hồng Hải)',
-      type: 'ENTERPRISE'
-    },
-    documentNumber: '789/TD-PCCC',
-    expiryDate: 'N/A',
-    status: 'Hợp lệ',
-    ocrResult: 'Cần kiểm tra',
-    createdAt: '2024-03-24T16:00:00Z',
-    updatedAt: '2024-03-24T16:30:00Z'
-  },
-  {
-    id: 'ocr10',
-    recordCode: 'QD-2024-010',
-    recordName: 'Quyết định chấp thuận chủ trương đầu tư',
-    fileName: 'Quyet_dinh_dau_tu_Pegatron_Giai_doan_2.pdf',
-    fileFormat: 'PDF',
-    fileSize: '3.1 MB',
-    uploader: 'Lê Văn C',
-    version: 'v1.0',
-    type: 'InvestmentApproval',
-    folderId: 'f3',
-    linkedObject: {
-      id: 'e3',
-      name: 'Pegatron Vietnam',
-      type: 'ENTERPRISE'
-    },
-    documentNumber: '101/QĐ-UBND',
-    expiryDate: 'N/A',
-    status: 'Hợp lệ',
-    ocrResult: 'Thành công',
-    createdAt: '2024-03-25T08:00:00Z',
-    updatedAt: '2024-03-25T08:30:00Z'
-  },
-  {
-    id: 'ocr11',
-    recordCode: 'GPXD-2024-011',
-    recordName: 'Giấy phép xây dựng - Nhà máy Samsung H2',
-    fileName: 'GPXD_Samsung_H2.pdf',
-    fileFormat: 'PDF',
-    fileSize: '7.2 MB',
-    uploader: 'Trần Thị B',
-    version: 'v1.0',
-    type: 'GPXD',
-    folderId: 'f106',
-    linkedObject: {
-      id: 'e1',
-      name: 'Samsung Electronics Việt Nam',
-      type: 'ENTERPRISE'
-    },
-    documentNumber: '112/GPXD-QN',
-    expiryDate: '20/12/2025',
-    status: 'Hợp lệ',
-    ocrResult: 'Thành công',
-    createdAt: '2024-03-26T10:00:00Z',
-    updatedAt: '2024-03-26T10:30:00Z'
-  },
-  {
-    id: 'ocr12',
-    recordCode: 'PCCC-2024-012',
-    recordName: 'Giấy chứng nhận thẩm duyệt PCCC - VSIP',
-    fileName: 'PCCC_VSIP_Infrastucture.pdf',
-    fileFormat: 'PDF',
-    fileSize: '5.5 MB',
-    uploader: 'Lê Văn C',
-    version: 'v1.0',
-    type: 'PCCC',
-    folderId: 'f4',
-    linkedObject: {
-      id: 'e3',
-      name: 'Pegatron Vietnam',
-      type: 'ENTERPRISE'
-    },
-    documentNumber: '223/TD-PCCC',
-    expiryDate: 'N/A',
-    status: 'Hợp lệ',
-    ocrResult: 'Thành công',
-    createdAt: '2024-03-26T11:00:00Z',
-    updatedAt: '2024-03-26T11:45:00Z'
-  },
-  {
-    id: 'ocr13',
-    recordCode: 'ERC-2024-013',
-    recordName: 'Giấy chứng nhận đăng ký doanh nghiệp - Texhong',
-    fileName: 'ERC_Texhong_HaiHa.pdf',
-    fileFormat: 'PDF',
-    fileSize: '2.8 MB',
-    uploader: 'Nguyễn Văn A',
-    version: 'v1.0',
-    type: 'ERC',
-    folderId: 'f121',
-    linkedObject: {
-      id: 'e4',
-      name: 'Công ty CP Sợi Texhong Hải Hà',
-      type: 'ENTERPRISE'
-    },
-    documentNumber: '5701234567',
-    expiryDate: 'N/A',
-    status: 'Hợp lệ',
-    ocrResult: 'Thành công',
-    createdAt: '2024-03-27T09:00:00Z',
-    updatedAt: '2024-03-27T09:30:00Z'
-  },
-  {
-    id: 'ocr14',
-    recordCode: 'IRC-2024-014',
-    recordName: 'Giấy chứng nhận đăng ký đầu tư - Jinko Solar',
-    fileName: 'IRC_Jinko_Solar.pdf',
-    fileFormat: 'PDF',
-    fileSize: '4.1 MB',
-    uploader: 'Trần Thị B',
-    version: 'v1.0',
-    type: 'IRC',
-    folderId: 'f131',
-    linkedObject: {
-      id: 'e6',
-      name: 'Công ty TNHH Jinko Solar Việt Nam',
-      type: 'ENTERPRISE'
-    },
-    documentNumber: '1234567891',
-    expiryDate: '12/1/2071',
-    status: 'Hợp lệ',
-    ocrResult: 'Thành công',
-    createdAt: '2024-03-27T10:00:00Z',
-    updatedAt: '2024-03-27T10:30:00Z'
-  },
-  {
-    id: 'ocr15',
-    recordCode: 'MT-2024-015',
-    recordName: 'Giấy phép môi trường - Skoda',
-    fileName: 'GPMT_Skoda_VietNam.pdf',
-    fileFormat: 'PDF',
-    fileSize: '6.7 MB',
-    uploader: 'Lê Văn C',
-    version: 'v1.0',
-    type: 'EnvironmentLicense',
-    folderId: 'f121',
-    linkedObject: {
-      id: 'e9',
-      name: 'Công ty TNHH Skoda Việt Nam',
-      type: 'ENTERPRISE'
-    },
-    documentNumber: '88/GPMT-BTNMT',
-    expiryDate: '15/10/2034',
-    status: 'Hợp lệ',
-    ocrResult: 'Thành công',
-    createdAt: '2024-03-27T11:00:00Z',
-    updatedAt: '2024-03-27T11:30:00Z'
-  }
-];
+const generateMockOCRRecords = () => {
+  const records: OCRRecord[] = [];
+  const folderFileMap: Record<string, string[]> = {};
+  
+  const folders = [
+    { id: 'f101', name: 'Khối Pháp chế', kcn: 'KCN DEEP C Quảng Ninh', entId: 'e1', entName: 'Samsung Electronics Việt Nam' },
+    { id: 'f102', name: 'Hồ sơ hạ tầng', kcn: 'KCN DEEP C Quảng Ninh', entId: 'e1', entName: 'Samsung Electronics Việt Nam' },
+    { id: 'f105', name: 'Hồ sơ pháp lý', kcn: 'KCN DEEP C Quảng Ninh', entId: 'e1', entName: 'Samsung Electronics Việt Nam' },
+    { id: 'f106', name: 'Dự án đầu tư', kcn: 'KCN DEEP C Quảng Ninh', entId: 'e1', entName: 'Samsung Electronics Việt Nam' },
+    { id: 'f108', name: 'Hồ sơ pháp lý', kcn: 'KCN DEEP C Quảng Ninh', entId: 'e2', entName: 'Foxconn (Hồng Hải)' },
+    { id: 'f109', name: 'Dự án đầu tư', kcn: 'KCN DEEP C Quảng Ninh', entId: 'e2', entName: 'Foxconn (Hồng Hải)' },
+    { id: 'f3', name: 'Giấy phép IRC/ERC', kcn: 'KCN VSIP', entId: 'e3', entName: 'Pegatron Việt Nam' },
+    { id: 'f4', name: 'Hồ sơ PCCC & GPXD', kcn: 'KCN VSIP', entId: 'e3', entName: 'Pegatron Việt Nam' },
+    { id: 'f121', name: 'Hồ sơ pháp lý', kcn: 'KCN Bàu Bàng', entId: 'e4', entName: 'Công ty CP Sợi Texhong Hải Hà' },
+    { id: 'f131', name: 'Hồ sơ pháp lý', kcn: 'KCN Sông Khoai', entId: 'e6', entName: 'Công ty TNHH Jinko Solar Việt Nam' },
+  ];
+
+  const types = ['IRC', 'ERC', 'GPXD', 'ĐTM', 'PCCC', 'Báo cáo thuế', 'Hợp đồng thuê đất', 'Giấy phép lao động'];
+  const uploaders = ['Nguyễn Văn A', 'Trần Thị B', 'Lê Văn C', 'Phạm Văn D', 'Hoàng Văn E', 'Vũ Thị F'];
+
+  folders.forEach(f => {
+    folderFileMap[f.id] = [];
+    for (let i = 1; i <= 40; i++) {
+      const fileId = `ocr-${f.id}-${i}`;
+      const type = types[Math.floor(Math.random() * types.length)];
+      folderFileMap[f.id].push(fileId);
+      records.push({
+        id: fileId,
+        recordCode: `${type}-2024-${f.id}-${i.toString().padStart(3, '0')}`,
+        recordName: `${type} - ${f.entName} - Bản số ${i}`,
+        fileName: `${type.toLowerCase().replace(/ /g, '_')}_${f.id}_${i}.pdf`,
+        fileFormat: 'PDF',
+        fileSize: `${(Math.random() * 10 + 1).toFixed(1)} MB`,
+        uploader: uploaders[Math.floor(Math.random() * uploaders.length)],
+        version: 'v1.0',
+        type: type as any,
+        folderId: f.id,
+        enterpriseId: f.entId,
+        linkedObject: {
+          id: f.entId,
+          name: f.entName,
+          type: 'ENTERPRISE'
+        },
+        documentNumber: `${Math.floor(Math.random() * 1000000000)}`,
+        expiryDate: '2030-12-31',
+        status: Math.random() > 0.1 ? 'Hợp lệ' : 'Sắp hết hạn',
+        ocrResult: 'Thành công',
+        industrialZoneId: f.kcn.includes('DEEP C') ? 'kcn-001' : (f.kcn.includes('VSIP') ? 'kcn-002' : 'kcn-003'),
+        createdAt: `2024-04-${(i % 28 + 1).toString().padStart(2, '0')}T10:00:00Z`,
+        updatedAt: `2024-04-${(i % 28 + 1).toString().padStart(2, '0')}T10:30:00Z`
+      });
+    }
+  });
+
+  return { records, folderFileMap };
+};
+
+const { records: generatedRecords, folderFileMap: generatedFolderFileMap } = generateMockOCRRecords();
+
+export const MOCK_OCR_RECORDS: OCRRecord[] = generatedRecords;
 
 export const MOCK_FOLDERS: Folder[] = [
   {
@@ -593,16 +306,16 @@ export const MOCK_FOLDERS: Folder[] = [
   },
   {
     id: 'f101',
-    name: 'Hồ sơ pháp lý KCN',
+    name: 'Khối Pháp chế',
     parentId: 'f100',
-    path: '/KCN DEEP C Quảng Ninh/Hồ sơ pháp lý KCN',
+    path: '/KCN DEEP C Quảng Ninh/Khối Pháp chế',
     isInheriting: true,
     isWatermarkEnabled: true,
     permissions: [],
     createdAt: '2024-01-01T00:00:00Z',
     updatedAt: '2024-01-01T00:00:00Z',
     childFolderIds: [],
-    fileIds: []
+    fileIds: generatedFolderFileMap['f101'] || []
   },
   {
     id: 'f102',
@@ -615,7 +328,7 @@ export const MOCK_FOLDERS: Folder[] = [
     createdAt: '2024-01-01T00:00:00Z',
     updatedAt: '2024-01-01T00:00:00Z',
     childFolderIds: [],
-    fileIds: []
+    fileIds: generatedFolderFileMap['f102'] || []
   },
   {
     id: 'f103',
@@ -654,7 +367,7 @@ export const MOCK_FOLDERS: Folder[] = [
     createdAt: '2024-01-01T00:00:00Z',
     updatedAt: '2024-01-01T00:00:00Z',
     childFolderIds: [],
-    fileIds: ['ocr1', 'ocr2', 'ocr5']
+    fileIds: generatedFolderFileMap['f105'] || []
   },
   {
     id: 'f106',
@@ -667,7 +380,7 @@ export const MOCK_FOLDERS: Folder[] = [
     createdAt: '2024-01-01T00:00:00Z',
     updatedAt: '2024-01-01T00:00:00Z',
     childFolderIds: [],
-    fileIds: ['ocr8', 'ocr11']
+    fileIds: generatedFolderFileMap['f106'] || []
   },
   {
     id: 'f107',
@@ -693,7 +406,7 @@ export const MOCK_FOLDERS: Folder[] = [
     createdAt: '2024-01-01T00:00:00Z',
     updatedAt: '2024-01-01T00:00:00Z',
     childFolderIds: [],
-    fileIds: ['ocr3', 'ocr6', 'ocr9']
+    fileIds: generatedFolderFileMap['f108'] || []
   },
   {
     id: 'f109',
@@ -706,7 +419,7 @@ export const MOCK_FOLDERS: Folder[] = [
     createdAt: '2024-01-01T00:00:00Z',
     updatedAt: '2024-01-01T00:00:00Z',
     childFolderIds: [],
-    fileIds: []
+    fileIds: generatedFolderFileMap['f109'] || []
   },
   {
     id: 'f1',
@@ -749,7 +462,7 @@ export const MOCK_FOLDERS: Folder[] = [
     createdAt: '2024-01-03T00:00:00Z',
     updatedAt: '2024-01-03T00:00:00Z',
     childFolderIds: [],
-    fileIds: ['ocr4', 'ocr7', 'ocr10']
+    fileIds: generatedFolderFileMap['f3'] || []
   },
   {
     id: 'f4',
@@ -764,7 +477,7 @@ export const MOCK_FOLDERS: Folder[] = [
     createdAt: '2024-01-04T00:00:00Z',
     updatedAt: '2024-01-04T00:00:00Z',
     childFolderIds: [],
-    fileIds: ['ocr12']
+    fileIds: generatedFolderFileMap['f4'] || []
   },
   {
     id: 'f110',
@@ -789,7 +502,7 @@ export const MOCK_FOLDERS: Folder[] = [
     permissions: [],
     createdAt: '2024-01-01T00:00:00Z',
     updatedAt: '2024-01-01T00:00:00Z',
-    childFolderIds: ['f121', 'f122'],
+    childFolderIds: ['f121'],
     fileIds: []
   },
   {
@@ -803,26 +516,13 @@ export const MOCK_FOLDERS: Folder[] = [
     createdAt: '2024-01-01T00:00:00Z',
     updatedAt: '2024-01-01T00:00:00Z',
     childFolderIds: [],
-    fileIds: ['ocr13', 'ocr15']
-  },
-  {
-    id: 'f122',
-    name: 'Hồ sơ doanh nghiệp',
-    parentId: 'f120',
-    path: '/KCN Bàu Bàng/Hồ sơ doanh nghiệp',
-    isInheriting: true,
-    isWatermarkEnabled: false,
-    permissions: [],
-    createdAt: '2024-01-01T00:00:00Z',
-    updatedAt: '2024-01-01T00:00:00Z',
-    childFolderIds: [],
-    fileIds: []
+    fileIds: generatedFolderFileMap['f121'] || []
   },
   {
     id: 'f130',
-    name: 'KCN Nam Tân Uyên',
+    name: 'KCN Sông Khoai',
     parentId: null,
-    path: '/KCN Nam Tân Uyên',
+    path: '/KCN Sông Khoai',
     isInheriting: true,
     isWatermarkEnabled: false,
     permissions: [],
@@ -833,16 +533,16 @@ export const MOCK_FOLDERS: Folder[] = [
   },
   {
     id: 'f131',
-    name: 'Hồ sơ hạ tầng',
+    name: 'Hồ sơ pháp lý',
     parentId: 'f130',
-    path: '/KCN Nam Tân Uyên/Hồ sơ hạ tầng',
+    path: '/KCN Sông Khoai/Hồ sơ pháp lý',
     isInheriting: true,
     isWatermarkEnabled: true,
     permissions: [],
     createdAt: '2024-01-01T00:00:00Z',
     updatedAt: '2024-01-01T00:00:00Z',
     childFolderIds: [],
-    fileIds: ['ocr14']
+    fileIds: generatedFolderFileMap['f131'] || []
   }
 ];
 
@@ -1424,6 +1124,8 @@ export const MOCK_ROLES: Role[] = [
       { module: 'safety', moduleName: 'An toàn & Sự cố', actions: { view: true, create: true, edit: true, delete: true, export: true } },
       { module: 'g2b', moduleName: 'Dịch vụ công G2B', actions: { view: true, create: true, edit: true, delete: true, export: true } },
       { module: 'chatbot', moduleName: 'AI Chatbot', actions: { view: true, create: true, edit: true, delete: true, export: true } },
+      { module: 'ai_analytics', moduleName: 'Thống kê AI', actions: { view: true, create: true, edit: true, delete: true, export: true } },
+      { module: 'ai_correction', moduleName: 'Hiệu đính AI', actions: { view: true, create: true, edit: true, delete: true, export: true } },
       { module: 'ocr', moduleName: 'AI OCR', actions: { view: true, create: true, edit: true, delete: true, export: true } },
       { module: 'bi', moduleName: 'Báo cáo BI', actions: { view: true, create: true, edit: true, delete: true, export: true } },
     ]
@@ -1440,6 +1142,7 @@ export const MOCK_ROLES: Role[] = [
       { module: 'industrial_zones', moduleName: 'Quản lý KCN', actions: { view: true, create: false, edit: false, delete: false, export: true } },
       { module: 'legal', moduleName: 'Hồ sơ pháp lý', actions: { view: true, create: false, edit: true, delete: false, export: true } },
       { module: 'g2b', moduleName: 'Dịch vụ công G2B', actions: { view: true, create: false, edit: true, delete: false, export: true } },
+      { module: 'ai_analytics', moduleName: 'Thống kê AI', actions: { view: true, create: false, edit: false, delete: false, export: true } },
       { module: 'bi', moduleName: 'Báo cáo BI', actions: { view: true, create: false, edit: false, delete: false, export: true } },
     ]
   },
@@ -1455,6 +1158,7 @@ export const MOCK_ROLES: Role[] = [
       { module: 'enterprises', moduleName: 'Quản lý Doanh nghiệp', actions: { view: true, create: true, edit: true, delete: false, export: true } },
       { module: 'infrastructure', moduleName: 'Hạ tầng kỹ thuật', actions: { view: true, create: true, edit: true, delete: false, export: true } },
       { module: 'environment', moduleName: 'Môi trường & Quan trắc', actions: { view: true, create: true, edit: true, delete: false, export: true } },
+      { module: 'ai_correction', moduleName: 'Hiệu đính AI', actions: { view: true, create: false, edit: true, delete: false, export: true } },
       { module: 'legal', moduleName: 'Hồ sơ pháp lý', actions: { view: true, create: true, edit: true, delete: false, export: true } },
       { module: 'map', moduleName: 'Bản đồ GIS', actions: { view: true, create: false, edit: true, delete: false, export: true } },
     ]
@@ -1508,6 +1212,7 @@ export const MOCK_ROLES: Role[] = [
     createdAt: '2024-01-01',
     permissions: [
       { module: 'dashboard', moduleName: 'Tổng quan', actions: { view: true, create: false, edit: false, delete: false, export: true } },
+      { module: 'ai_analytics', moduleName: 'Thống kê AI', actions: { view: true, create: false, edit: false, delete: false, export: true } },
       { module: 'bi', moduleName: 'Báo cáo BI', actions: { view: true, create: false, edit: false, delete: false, export: true } },
       { module: 'safety', moduleName: 'An toàn & Sự cố', actions: { view: true, create: false, edit: false, delete: false, export: false } },
     ]
@@ -1547,6 +1252,23 @@ export const MOCK_USERS: User[] = [
     address: '456 Đường Trần Hưng Đạo, TP. Hạ Long, Quảng Ninh',
     position: 'Chuyên viên Quản lý KCN',
     dataScope: ['1', '2']
+  },
+  { 
+    id: 'kien_sso', 
+    username: 'kien_sso', 
+    fullName: 'Nguyễn Minh Kiên', 
+    email: 'nguyenminhkien220504@gmail.com', 
+    phone: '0987654321', 
+    role: 'Super Admin', 
+    status: 'active', 
+    mfaEnabled: true, 
+    avatar: 'K',
+    gender: 'Nam',
+    dob: '2004-05-22',
+    address: 'Hà Nội, Việt Nam',
+    position: 'Chuyên viên Hệ thống',
+    dataScope: 'Toàn hệ thống',
+    enterpriseId: 'e1'
   },
   { 
     id: '3', 
@@ -1619,19 +1341,6 @@ export const MOCK_USERS: User[] = [
   { id: '23', username: 'investor.a', fullName: 'Nguyễn Văn Đầu Tư', email: 'investor.a@smartipm.vn', phone: '0923456789', role: 'Chủ đầu tư hạ tầng', status: 'active', mfaEnabled: true, avatar: 'I' },
   { id: '24', username: 'enterprise.b', fullName: 'Nguyễn Văn A', email: 'enterprise.b@smartipm.vn', phone: '0924567890', role: 'Doanh nghiệp thứ cấp', status: 'active', mfaEnabled: false, avatar: 'A', enterpriseId: 'e1', position: 'Trưởng phòng Hành chính' },
   { id: '25', username: 'inspector.c', fullName: 'Phạm Văn Thanh Tra', email: 'inspector.c@smartipm.vn', phone: '0925678901', role: 'Thanh tra/kiểm tra', status: 'active', mfaEnabled: true, avatar: 'S' },
-  { 
-    id: 'kien.nguyen', 
-    username: 'kien.nguyen', 
-    fullName: 'Nguyễn Minh Kiên', 
-    email: 'nguyenminhkien220504@gmail.com', 
-    phone: '0987654321', 
-    role: 'Super Admin', 
-    status: 'active', 
-    mfaEnabled: true, 
-    avatar: 'K',
-    position: 'Super Admin',
-    dataScope: 'Toàn hệ thống'
-  },
 ];
 
 export const MOCK_PROJECTS: InvestmentProject[] = [
@@ -1905,6 +1614,123 @@ export const MOCK_NOTIFICATION_TEMPLATES: NotificationTemplate[] = [
     variables: ['[Ma_Ticket]'],
     createdAt: '2026-01-12T10:00:00Z',
     updatedAt: '2026-01-12T10:00:00Z'
+  },
+  {
+    id: 'TMP-004',
+    name: 'Cảnh báo môi trường vượt ngưỡng',
+    eventGroup: 'Môi trường',
+    channel: 'SMS',
+    content: 'KHAN CAP: Tram [Tram_ID] tai KCN [Ten_KCN] co chi so [Chi_So] vuot nguong ([Gia_Tri]). Vui long kiem tra ngay!',
+    status: 'active',
+    variables: ['[Tram_ID]', '[Ten_KCN]', '[Chi_So]', '[Gia_Tri]'],
+    createdAt: '2026-01-15T08:00:00Z',
+    updatedAt: '2026-01-15T08:00:00Z'
+  },
+  {
+    id: 'TMP-005',
+    name: 'Nhắc hạn giấy phép',
+    eventGroup: 'Pháp lý',
+    channel: 'Email',
+    subject: 'Nhắc hạn: Giấy phép [Ten_Giay_Phep] sắp hết hạn',
+    content: 'Kính gửi [Ten_Doanh_Nghiep],\n\nGiấy phép [Ten_Giay_Phep] của quý khách sẽ hết hạn vào ngày [Ngay_Het_Han]. Vui lòng thực hiện gia hạn trước thời hạn để tránh gián đoạn hoạt động.\n\nTrân trọng,\nBan Quản lý KCN.',
+    status: 'active',
+    variables: ['[Ten_Doanh_Nghiep]', '[Ten_Giay_Phep]', '[Ngay_Het_Han]'],
+    createdAt: '2026-01-20T09:00:00Z',
+    updatedAt: '2026-01-20T09:00:00Z'
+  },
+  {
+    id: 'TMP-OTP',
+    name: 'Mã xác thực OTP',
+    eventGroup: 'Hệ thống',
+    channel: 'SMS',
+    content: 'Ma OTP cua ban la: [OTP_CODE]. Ma co hieu luc trong 5 phut. Vui long khong chia se ma nay cho bat ky ai.',
+    status: 'active',
+    variables: ['[OTP_CODE]'],
+    createdAt: '2026-04-09T00:00:00Z',
+    updatedAt: '2026-04-09T00:00:00Z'
+  }
+];
+
+export const MOCK_NOTIFICATION_JOBS: NotificationJob[] = [
+  {
+    id: 'JOB-001',
+    eventId: 'G2B_STATUS_CHANGE',
+    recipientId: '1',
+    data: {
+      '[Ten_Doanh_Nghiep]': 'Công ty TNHH Samsung Electronics Việt Nam',
+      '[Ma_Ticket]': 'TK-2026-001',
+      '[Thoi_Gian]': '2026-04-09 10:00',
+      '[SLA_Time]': '24 giờ'
+    },
+    priority: 'NORMAL',
+    status: 'COMPLETED',
+    retryCount: 0,
+    createdAt: '2026-04-09T03:00:00Z'
+  },
+  {
+    id: 'JOB-002',
+    eventId: 'ENV_THRESHOLD_EXCEEDED',
+    recipientId: '5',
+    data: {
+      '[Tram_ID]': 'ST-KCN-01',
+      '[Ten_KCN]': 'KCN Sài Gòn - Hiệp Phước',
+      '[Chi_So]': 'AQI',
+      '[Gia_Tri]': '155'
+    },
+    priority: 'CRITICAL',
+    status: 'COMPLETED',
+    retryCount: 0,
+    createdAt: '2026-04-09T03:30:00Z'
+  },
+  {
+    id: 'JOB-003',
+    eventId: 'G2B_STATUS_CHANGE',
+    recipientId: '2',
+    data: {
+      '[Ten_Doanh_Nghiep]': 'Intel Products Vietnam',
+      '[Ma_Ticket]': 'TK-2026-005',
+      '[Thoi_Gian]': '2026-04-09 11:00',
+      '[SLA_Time]': '48 giờ'
+    },
+    priority: 'NORMAL',
+    status: 'FAILED',
+    retryCount: 3,
+    createdAt: '2026-04-09T04:00:00Z',
+    error: 'SMTP Server Timeout after 3 retries'
+  }
+];
+
+export const MOCK_NOTIFICATION_LOGS: NotificationLog[] = [
+  {
+    id: 'LOG-001',
+    jobId: 'JOB-001',
+    recipientId: '1',
+    recipientAddress: 'nguyenvan**@gmail.com',
+    channel: 'Email',
+    content: 'Thông báo tiếp nhận yêu cầu TK-2026-001...',
+    status: 'success',
+    timestamp: '2026-04-09T03:00:05Z'
+  },
+  {
+    id: 'LOG-002',
+    jobId: 'JOB-002',
+    recipientId: '5',
+    recipientAddress: '090567****',
+    channel: 'SMS',
+    content: 'KHAN CAP: Tram ST-KCN-01 tai KCN KCN Sài Gòn - Hiệp Phước co chi so AQI vuot nguong (155)...',
+    status: 'success',
+    timestamp: '2026-04-09T03:30:10Z'
+  },
+  {
+    id: 'LOG-003',
+    jobId: 'JOB-003',
+    recipientId: '2',
+    recipientAddress: 'phamvan**@smartipm.vn',
+    channel: 'Email',
+    content: 'Thông báo tiếp nhận yêu cầu TK-2026-005...',
+    status: 'failed',
+    errorMessage: 'SMTP Server Timeout',
+    timestamp: '2026-04-09T04:00:00Z'
   }
 ];
 
@@ -1934,6 +1760,7 @@ export const MOCK_SYSTEM_CONFIG: SystemConfig = {
     passwordPolicy: {
       minLength: 8,
       requireUppercase: true,
+      requireLowercase: true,
       requireNumber: true,
       requireSpecialChar: true
     }
@@ -2888,17 +2715,25 @@ export const MOCK_TICKETS: TicketG2B[] = [
     description: 'Chúng tôi dự kiến mở rộng xưởng sản xuất số 3 thêm 2000m2. Cần hướng dẫn chi tiết về hồ sơ và quy trình xin cấp phép xây dựng mới nhất theo quy định của BQL.',
     companyId: 'e2',
     companyName: 'Tập đoàn Khoa học Kỹ thuật Hồng Hải (Foxconn)',
-    status: 'Đang xử lý',
+    status: 'Hoàn thành',
     category: 'Hành chính',
     priority: 'Cao',
-    date: '2026-03-16T08:30:00Z',
-    updatedAt: '2026-03-20T14:20:00Z',
+    date: new Date(Date.now() - 120 * 60 * 60 * 1000).toISOString(),
+    updatedAt: new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString(),
+    kcnId: '1',
+    csat: {
+      rating: 5,
+      comment: 'Xử lý rất nhanh và chuyên nghiệp. Cảm ơn BQL.',
+      submittedAt: new Date(Date.now() - 23 * 60 * 60 * 1000).toISOString(),
+      isSyncedToDVC: true
+    },
     attachments: [
       { name: 'Sơ đồ mặt bằng dự kiến.pdf', url: '#', size: 1024 * 1024 * 2.5, type: 'application/pdf' }
     ],
     timeline: [
-      { status: 'Mới', date: '2026-03-16T08:30:00Z', note: 'Doanh nghiệp gửi yêu cầu hỗ trợ.' },
-      { status: 'Đang xử lý', date: '2026-03-17T09:15:00Z', note: 'Cán bộ BQL đã tiếp nhận và đang thẩm định hồ sơ sơ bộ.', user: 'Nguyễn Văn A' }
+      { status: 'Mới', date: new Date(Date.now() - 120 * 60 * 60 * 1000).toISOString(), note: 'Doanh nghiệp gửi yêu cầu hỗ trợ.' },
+      { status: 'Đang xử lý', date: new Date(Date.now() - 110 * 60 * 60 * 1000).toISOString(), note: 'Cán bộ BQL đã tiếp nhận và đang thẩm định hồ sơ sơ bộ.', user: 'Nguyễn Văn A' },
+      { status: 'Hoàn thành', date: new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString(), note: 'Đã hoàn thành hướng dẫn thủ tục.', user: 'Nguyễn Văn A' }
     ],
     messages: [
       {
@@ -2906,15 +2741,7 @@ export const MOCK_TICKETS: TicketG2B[] = [
         senderId: 'e2',
         senderName: 'Đại diện Foxconn',
         content: 'Chào BQL, chúng tôi đã gửi sơ đồ mặt bằng, nhờ BQL xem giúp các bước tiếp theo.',
-        timestamp: '2026-03-16T08:35:00Z',
-        isPublic: true
-      },
-      {
-        id: 'm2',
-        senderId: 'admin1',
-        senderName: 'Nguyễn Văn A',
-        content: 'Chào anh/chị, BQL đã nhận được yêu cầu. Chúng tôi đang kiểm tra sự phù hợp với quy hoạch chung của KCN. Sẽ phản hồi chi tiết trong 2 ngày tới.',
-        timestamp: '2026-03-17T09:20:00Z',
+        timestamp: new Date(Date.now() - 115 * 60 * 60 * 1000).toISOString(),
         isPublic: true
       }
     ]
@@ -2930,6 +2757,13 @@ export const MOCK_TICKETS: TicketG2B[] = [
     priority: 'Khẩn cấp',
     date: '2026-03-16T09:10:00Z',
     updatedAt: '2026-03-16T11:30:00Z',
+    kcnId: '1',
+    csat: {
+      rating: 4,
+      comment: 'Khắc phục sự cố tốt, nhưng cần thông báo sớm hơn.',
+      submittedAt: '2026-03-16T12:00:00Z',
+      isSyncedToDVC: true
+    },
     timeline: [
       { status: 'Mới', date: '2026-03-16T09:10:00Z', note: 'Báo cáo sự cố khẩn cấp.' },
       { status: 'Đang xử lý', date: '2026-03-16T09:25:00Z', note: 'Đội kỹ thuật hạ tầng đã xuống hiện trường.', user: 'Trần Văn B' },
@@ -2943,18 +2777,8 @@ export const MOCK_TICKETS: TicketG2B[] = [
         content: 'Điện đã mất hơn 15p, ảnh hưởng dây chuyền SMT. Nhờ BQL xử lý gấp.',
         timestamp: '2026-03-16T09:15:00Z',
         isPublic: true
-      },
-      {
-        id: 'm_int_1',
-        senderId: 'admin1',
-        senderName: 'Nguyễn Văn A',
-        content: 'Đã liên hệ đội điện lực, họ đang kiểm tra trạm biến áp ngoài KCN.',
-        timestamp: '2026-03-16T09:20:00Z',
-        isPublic: false
       }
-    ],
-    linkedWorkOrderId: 'WO-2026-001',
-    workOrderStatus: 'in_progress'
+    ]
   },
   {
     id: 'T-2026-003',
@@ -2965,10 +2789,12 @@ export const MOCK_TICKETS: TicketG2B[] = [
     status: 'Mới',
     category: 'Môi trường',
     priority: 'Trung bình',
-    date: '2026-03-20T10:00:00Z',
-    updatedAt: '2026-03-20T10:00:00Z',
+    date: new Date(Date.now() - 50 * 60 * 60 * 1000).toISOString(),
+    slaStartTime: new Date(Date.now() - 50 * 60 * 60 * 1000).toISOString(),
+    updatedAt: new Date().toISOString(),
+    kcnId: '1',
     timeline: [
-      { status: 'Mới', date: '2026-03-20T10:00:00Z', note: 'Yêu cầu lấy mẫu quan trắc.' }
+      { status: 'Mới', date: new Date(Date.now() - 50 * 60 * 60 * 1000).toISOString(), note: 'Yêu cầu lấy mẫu quan trắc.' }
     ],
     messages: []
   },
@@ -2983,6 +2809,7 @@ export const MOCK_TICKETS: TicketG2B[] = [
     priority: 'Trung bình',
     date: '2026-03-25T10:00:00Z',
     updatedAt: '2026-03-25T10:00:00Z',
+    kcnId: '2',
     attachments: [
       { name: 'Báo cáo đánh giá tác động môi trường.pdf', url: '#', size: 1024 * 1024 * 5.2, type: 'application/pdf' }
     ],
@@ -3011,6 +2838,7 @@ export const MOCK_TICKETS: TicketG2B[] = [
     priority: 'Cao',
     date: '2026-03-28T09:00:00Z',
     updatedAt: '2026-03-29T15:30:00Z',
+    kcnId: '2',
     timeline: [
       { status: 'Mới', date: '2026-03-28T09:00:00Z', note: 'Doanh nghiệp gửi yêu cầu hỗ trợ nhập khẩu.' },
       { status: 'Đang xử lý', date: '2026-03-29T10:00:00Z', note: 'Cán bộ BQL đang phối hợp với Chi cục Hải quan để hướng dẫn.', user: 'Nguyễn Văn A' }
@@ -3037,6 +2865,7 @@ export const MOCK_TICKETS: TicketG2B[] = [
     priority: 'Khẩn cấp',
     date: '2026-03-29T14:00:00Z',
     updatedAt: '2026-03-29T14:30:00Z',
+    kcnId: '4',
     timeline: [
       { status: 'Mới', date: '2026-03-29T14:00:00Z', note: 'Báo cáo sự cố môi trường.' },
       { status: 'Đang xử lý', date: '2026-03-29T14:20:00Z', note: 'Đội quan trắc môi trường đang xuống hiện trường kiểm tra.', user: 'Trần Văn B' }
@@ -3054,6 +2883,7 @@ export const MOCK_TICKETS: TicketG2B[] = [
     priority: 'Trung bình',
     date: '2026-03-29T08:00:00Z',
     updatedAt: '2026-03-29T08:00:00Z',
+    kcnId: '1',
     timeline: [
       { status: 'Mới', date: '2026-03-29T08:00:00Z', note: 'Doanh nghiệp gửi yêu cầu cấp thẻ tạm trú.' }
     ],
@@ -3070,6 +2900,7 @@ export const MOCK_TICKETS: TicketG2B[] = [
     priority: 'Khẩn cấp',
     date: '2026-03-30T09:00:00Z',
     updatedAt: '2026-03-30T09:15:00Z',
+    kcnId: '1',
     timeline: [
       { status: 'Mới', date: '2026-03-30T09:00:00Z', note: 'Yêu cầu hỗ trợ thông quan khẩn cấp.' },
       { status: 'Đang xử lý', date: '2026-03-30T09:15:00Z', note: 'BQL đang liên hệ với cơ quan Hải quan.', user: 'Nguyễn Văn A' }
@@ -3123,10 +2954,12 @@ export const MOCK_AUDIT_LOGS: AuditLog[] = [
     userId: 'admin@deepc.vn',
     userName: 'Admin Hệ thống',
     action: 'LOGIN',
+    summary: 'Đăng nhập hệ thống thành công',
     details: 'Đăng nhập hệ thống thành công',
     timestamp: '2024-03-28T08:00:00Z',
     module: 'auth',
     ipAddress: '192.168.1.1',
+    status: 'success',
     priority: 'LOW',
     recordId: '0'
   },
@@ -3135,10 +2968,12 @@ export const MOCK_AUDIT_LOGS: AuditLog[] = [
     userId: 'nguyenminhkien220504@gmail.com',
     userName: 'Nguyễn Minh Kiên',
     action: 'CREATE_FOLDER',
+    summary: 'Tạo thư mục "Hồ sơ pháp lý KCN"',
     details: 'Tạo thư mục "Hồ sơ pháp lý KCN"',
     timestamp: '2024-03-28T08:15:00Z',
     module: 'ocr',
     ipAddress: '192.168.1.45',
+    status: 'success',
     priority: 'MEDIUM',
     recordId: '0'
   }
@@ -3257,10 +3092,371 @@ export const PERMISSION_GROUPS = [
     ]
   },
   {
+    id: 'ai_analytics',
+    name: 'THỐNG KÊ AI',
+    permissions: [
+      { key: 'view', label: 'Xem thống kê' },
+      { key: 'export', label: 'Xuất báo cáo' },
+    ]
+  },
+  {
+    id: 'ai_correction',
+    name: 'HIỆU ĐÍNH AI',
+    permissions: [
+      { key: 'view', label: 'Xem hàng đợi' },
+      { key: 'edit', label: 'Hiệu đính' },
+    ]
+  },
+  {
     id: 'ocr',
     name: 'AI OCR',
     permissions: [
       { key: 'view', label: 'Sử dụng OCR' },
     ]
+  }
+];
+
+export const MOCK_COMPLIANCE_ALERTS: ComplianceAlert[] = [
+  {
+    id: 'alert1',
+    recordId: 'ocr4',
+    recordName: 'Giấy phép xây dựng - Nhà máy Pegatron',
+    recordCode: 'GPXD-2024-004',
+    enterpriseId: 'e3',
+    enterpriseName: 'Pegatron Vietnam',
+    industrialZoneId: '1',
+    industrialZoneName: 'KCN VSIP',
+    type: 'EXPIRED',
+    severity: 'CRITICAL',
+    status: 'OPEN',
+    description: 'Giấy phép xây dựng đã hết hạn từ ngày 10/05/2022. Yêu cầu doanh nghiệp cập nhật hồ sơ mới.',
+    createdAt: '2026-03-31T00:00:00Z'
+  },
+  {
+    id: 'alert2',
+    recordId: 'ocr3',
+    recordName: 'Văn bản nghiệm thu PCCC',
+    recordCode: 'PCCC-2024-003',
+    enterpriseId: 'e2',
+    enterpriseName: 'Foxconn (Hồng Hải)',
+    industrialZoneId: '1',
+    industrialZoneName: 'KCN DEEP C Quảng Ninh',
+    type: 'EXPIRING',
+    severity: 'HIGH',
+    status: 'OPEN',
+    description: 'Hồ sơ sắp hết hạn vào ngày 01/02/2025. Cần thông báo doanh nghiệp chuẩn bị gia hạn.',
+    createdAt: '2026-03-31T01:00:00Z'
+  },
+  {
+    id: 'alert3',
+    recordId: 'ocr2',
+    recordName: 'Giấy chứng nhận đăng ký doanh nghiệp',
+    recordCode: 'ERC-2024-002',
+    enterpriseId: 'e1',
+    enterpriseName: 'Samsung Electronics Việt Nam',
+    industrialZoneId: '1',
+    industrialZoneName: 'KCN DEEP C Quảng Ninh',
+    type: 'LOW_CONFIDENCE',
+    severity: 'MEDIUM',
+    status: 'OPEN',
+    description: 'Độ tin cậy trích xuất AI thấp (72% cho trường Vốn điều lệ). Cần kiểm tra thủ công.',
+    createdAt: '2026-03-31T02:00:00Z'
+  },
+  {
+    id: 'alert4',
+    recordId: 'ocr9',
+    recordName: 'Giấy chứng nhận thẩm duyệt thiết kế PCCC',
+    recordCode: 'PCCC-2024-009',
+    enterpriseId: 'e2',
+    enterpriseName: 'Foxconn (Hồng Hải)',
+    industrialZoneId: '1',
+    industrialZoneName: 'KCN DEEP C Quảng Ninh',
+    type: 'CONFLICT',
+    severity: 'MEDIUM',
+    status: 'OPEN',
+    description: 'Phát hiện mâu thuẫn dữ liệu giữa số văn bản và ngày cấp so với cơ sở dữ liệu PCCC tỉnh.',
+    createdAt: '2026-03-31T03:00:00Z'
+  },
+  {
+    id: 'alert5',
+    recordId: 'ocr13',
+    recordName: 'Giấy chứng nhận đăng ký doanh nghiệp - Texhong',
+    recordCode: 'ERC-2024-013',
+    enterpriseId: 'e4',
+    enterpriseName: 'Công ty CP Sợi Texhong Hải Hà',
+    industrialZoneId: '1',
+    industrialZoneName: 'KCN Hải Hà',
+    type: 'EXPIRED',
+    severity: 'CRITICAL',
+    status: 'OPEN',
+    description: 'Giấy chứng nhận đăng ký doanh nghiệp đã hết hiệu lực do thay đổi người đại diện pháp luật nhưng chưa cập nhật.',
+    createdAt: '2026-03-31T04:00:00Z'
+  },
+  {
+    id: 'alert6',
+    recordId: 'ocr14',
+    recordName: 'Giấy chứng nhận đăng ký đầu tư - Jinko Solar',
+    recordCode: 'IRC-2024-014',
+    enterpriseId: 'e6',
+    enterpriseName: 'Công ty TNHH Jinko Solar Việt Nam',
+    industrialZoneId: '1',
+    industrialZoneName: 'KCN Sông Khoai',
+    type: 'EXPIRING',
+    severity: 'HIGH',
+    status: 'OPEN',
+    description: 'Thời hạn thực hiện dự án giai đoạn 1 sắp kết thúc (30/06/2026). Cần báo cáo tiến độ.',
+    createdAt: '2026-03-31T05:00:00Z'
+  },
+  {
+    id: 'alert7',
+    recordId: 'ocr15',
+    recordName: 'Giấy phép môi trường - Skoda',
+    recordCode: 'MT-2024-015',
+    enterpriseId: 'e9',
+    enterpriseName: 'Công ty TNHH Skoda Việt Nam',
+    industrialZoneId: '1',
+    industrialZoneName: 'KCN Việt Hưng',
+    type: 'LOW_CONFIDENCE',
+    severity: 'MEDIUM',
+    status: 'OPEN',
+    description: 'Phát hiện sai lệch thông tin công suất xả thải giữa bản quét và kết quả trích xuất.',
+    createdAt: '2026-03-31T06:00:00Z'
+  },
+  {
+    id: 'alert8',
+    recordId: 'ocr1',
+    recordName: 'Giấy chứng nhận đăng ký đầu tư',
+    recordCode: 'IRC-2024-001',
+    enterpriseId: 'e1',
+    enterpriseName: 'Samsung Electronics Việt Nam',
+    industrialZoneId: '1',
+    industrialZoneName: 'KCN DEEP C Quảng Ninh',
+    type: 'CONFLICT',
+    severity: 'HIGH',
+    status: 'RESOLVED',
+    description: 'Mâu thuẫn vốn đầu tư đã được đính chính sau khi đối soát với bản gốc.',
+    createdAt: '2026-03-25T10:00:00Z',
+    resolvedAt: '2026-03-26T15:00:00Z'
+  },
+  {
+    id: 'alert9',
+    recordId: 'ocr11',
+    recordName: 'Giấy phép xây dựng - Nhà máy Samsung H2',
+    recordCode: 'GPXD-2024-011',
+    enterpriseId: 'e1',
+    enterpriseName: 'Samsung Electronics Việt Nam',
+    industrialZoneId: '1',
+    industrialZoneName: 'KCN DEEP C Quảng Ninh',
+    type: 'EXPIRING',
+    severity: 'MEDIUM',
+    status: 'IGNORED',
+    description: 'Cảnh báo sắp hết hạn nhưng doanh nghiệp đã nộp hồ sơ gia hạn đang chờ duyệt.',
+    createdAt: '2026-03-28T09:00:00Z',
+    ignoredAt: '2026-03-29T11:00:00Z',
+    ignoredBy: 'Lãnh đạo Ban Quản lý',
+    ignoreReason: 'Doanh nghiệp đã nộp hồ sơ gia hạn số hiệu 445/TN-BQL, đang trong quá trình thẩm định.'
+  },
+  {
+    id: 'alert10',
+    recordId: 'ocr12',
+    recordName: 'Giấy chứng nhận thẩm duyệt PCCC - VSIP',
+    recordCode: 'PCCC-2024-012',
+    enterpriseId: 'e3',
+    enterpriseName: 'Pegatron Vietnam',
+    industrialZoneId: '1',
+    industrialZoneName: 'KCN VSIP',
+    type: 'EXPIRED',
+    severity: 'CRITICAL',
+    status: 'OPEN',
+    description: 'Chứng nhận thẩm duyệt PCCC đã hết hạn. Nguy cơ đình chỉ hoạt động xưởng sản xuất số 2.',
+    createdAt: '2026-03-31T07:30:00Z'
+  },
+  {
+    id: 'alert11',
+    recordId: 'ocr8',
+    recordName: 'Báo cáo tài chính kiểm toán 2023',
+    recordCode: 'BC-2024-008',
+    enterpriseId: 'e1',
+    enterpriseName: 'Samsung Electronics Việt Nam',
+    industrialZoneId: '1',
+    industrialZoneName: 'KCN DEEP C Quảng Ninh',
+    type: 'CONFLICT',
+    severity: 'HIGH',
+    status: 'OPEN',
+    description: 'Số liệu doanh thu trong BCTC không khớp với dữ liệu báo cáo thuế định kỳ.',
+    createdAt: '2026-03-31T08:15:00Z'
+  },
+  {
+    id: 'alert12',
+    recordId: 'ocr10',
+    recordName: 'Quyết định chấp thuận chủ trương đầu tư',
+    recordCode: 'QD-2024-010',
+    enterpriseId: 'e3',
+    enterpriseName: 'Pegatron Vietnam',
+    industrialZoneId: '1',
+    industrialZoneName: 'KCN VSIP',
+    type: 'LOW_CONFIDENCE',
+    severity: 'MEDIUM',
+    status: 'OPEN',
+    description: 'Chữ ký và con dấu trên văn bản mờ, AI không thể xác thực tính pháp lý.',
+    createdAt: '2026-03-31T08:45:00Z'
+  },
+  {
+    id: 'alert13',
+    recordId: 'ocr19',
+    recordName: 'Giấy phép xả thải vào nguồn nước',
+    recordCode: 'XT-2024-019',
+    enterpriseId: 'e13',
+    enterpriseName: 'Công ty TNHH Yazaki Hải Phòng Việt Nam',
+    industrialZoneId: '1',
+    industrialZoneName: 'KCN Nomura Hải Phòng',
+    type: 'EXPIRING',
+    severity: 'HIGH',
+    status: 'OPEN',
+    description: 'Giấy phép xả thải sắp hết hạn trong 30 ngày tới. Doanh nghiệp cần nộp hồ sơ xin cấp lại.',
+    createdAt: '2026-03-31T09:15:00Z'
+  },
+  {
+    id: 'alert14',
+    recordId: 'ocr20',
+    recordName: 'Báo cáo đánh giá tác động môi trường (DTM)',
+    recordCode: 'DTM-2024-020',
+    enterpriseId: 'e14',
+    enterpriseName: 'Công ty TNHH Bridgestone Việt Nam',
+    industrialZoneId: '1',
+    industrialZoneName: 'KCN Đình Vũ',
+    type: 'CONFLICT',
+    severity: 'MEDIUM',
+    status: 'OPEN',
+    description: 'Phát hiện sai lệch giữa công suất thiết kế trong DTM và công suất thực tế đang vận hành.',
+    createdAt: '2026-03-31T09:30:00Z'
+  },
+  {
+    id: 'alert15',
+    recordId: 'ocr21',
+    recordName: 'Giấy chứng nhận đăng ký đầu tư - LG Display',
+    recordCode: 'IRC-2024-021',
+    enterpriseId: 'e15',
+    enterpriseName: 'Công ty TNHH LG Display Việt Nam Hải Phòng',
+    industrialZoneId: '1',
+    industrialZoneName: 'KCN Tràng Duệ',
+    type: 'LOW_CONFIDENCE',
+    severity: 'MEDIUM',
+    status: 'OPEN',
+    description: 'AI phát hiện thông tin về vốn điều lệ có dấu hiệu bị chỉnh sửa trên bản quét.',
+    createdAt: '2026-03-31T09:45:00Z'
+  }
+];
+
+export const MOCK_OCR_ALERTS = MOCK_COMPLIANCE_ALERTS;
+
+export const MOCK_OCR_STATS = [
+  { month: 'Jan', success: 45, needsReview: 12 },
+  { month: 'Feb', success: 52, needsReview: 8 },
+  { month: 'Mar', success: 48, needsReview: 15 },
+  { month: 'Apr', success: 61, needsReview: 10 },
+  { month: 'May', success: 55, needsReview: 14 },
+  { month: 'Jun', success: 67, needsReview: 9 },
+];
+
+export const MOCK_OCR_TYPE_STATS = [
+  { name: 'IRC', value: 400 },
+  { name: 'ERC', value: 300 },
+  { name: 'PCCC', value: 200 },
+  { name: 'GPXD', value: 150 },
+  { name: 'Other', value: 100 },
+];
+
+export const MOCK_COMPLIANCE_TICKETS: ComplianceTicket[] = [
+  {
+    id: 'ticket-ocr-1',
+    alertId: 'alert1',
+    title: 'Yêu cầu cập nhật GPXD - Pegatron Vietnam',
+    description: 'Hồ sơ GPXD-2024-004 đã hết hạn. Đề nghị doanh nghiệp nộp bản sao công chứng GPXD mới nhất.',
+    enterpriseId: 'e3',
+    enterpriseName: 'Pegatron Vietnam',
+    status: 'Đang xử lý',
+    priority: 'Khẩn cấp',
+    createdAt: '2026-03-31T08:00:00Z',
+    updatedAt: '2026-03-31T09:00:00Z',
+    recordId: 'ocr4'
+  },
+  {
+    id: 'ticket-ocr-2',
+    alertId: 'alert2',
+    title: 'Gia hạn nghiệm thu PCCC - Foxconn',
+    description: 'Hồ sơ PCCC sắp hết hạn. Cần hướng dẫn doanh nghiệp thực hiện thủ tục gia hạn nghiệm thu.',
+    enterpriseId: 'e2',
+    enterpriseName: 'Foxconn (Hồng Hải)',
+    status: 'Mới',
+    priority: 'Cao',
+    createdAt: '2026-03-31T08:30:00Z',
+    updatedAt: '2026-03-31T08:30:00Z',
+    recordId: 'ocr3'
+  },
+  {
+    id: 'ticket-ocr-3',
+    alertId: 'alert5',
+    title: 'Xử lý vi phạm ERC - Texhong Hải Hà',
+    description: 'Doanh nghiệp thay đổi người đại diện nhưng chưa làm thủ tục thay đổi ERC. Yêu cầu giải trình.',
+    enterpriseId: 'e4',
+    enterpriseName: 'Công ty CP Sợi Texhong Hải Hà',
+    status: 'Hoàn thành',
+    priority: 'Trung bình',
+    createdAt: '2026-03-30T10:00:00Z',
+    updatedAt: '2026-03-31T10:00:00Z',
+    recordId: 'ocr13'
+  },
+  {
+    id: 'ticket-ocr-4',
+    alertId: 'alert6',
+    title: 'Đôn đốc báo cáo tiến độ - Jinko Solar',
+    description: 'Thời hạn giai đoạn 1 sắp hết. Yêu cầu doanh nghiệp nộp báo cáo tiến độ thực hiện dự án chi tiết.',
+    enterpriseId: 'e6',
+    enterpriseName: 'Công ty TNHH Jinko Solar Việt Nam',
+    status: 'Mới',
+    priority: 'Cao',
+    createdAt: '2026-03-31T09:15:00Z',
+    updatedAt: '2026-03-31T09:15:00Z',
+    recordId: 'ocr14'
+  },
+  {
+    id: 'ticket-ocr-5',
+    alertId: 'alert10',
+    title: 'Đình chỉ tạm thời xưởng số 2 - Pegatron',
+    description: 'Do hết hạn PCCC nghiêm trọng, yêu cầu tạm dừng hoạt động xưởng số 2 cho đến khi có chứng nhận mới.',
+    enterpriseId: 'e3',
+    enterpriseName: 'Pegatron Vietnam',
+    status: 'Chờ phê duyệt',
+    priority: 'Khẩn cấp',
+    createdAt: '2026-03-31T09:45:00Z',
+    updatedAt: '2026-03-31T09:45:00Z',
+    recordId: 'ocr12'
+  },
+  {
+    id: 'ticket-ocr-6',
+    alertId: 'alert11',
+    title: 'Giải trình sai lệch doanh thu - Samsung',
+    description: 'Yêu cầu doanh nghiệp giải trình về sự sai lệch giữa BCTC và báo cáo thuế năm 2023.',
+    enterpriseId: 'e1',
+    enterpriseName: 'Samsung Electronics Việt Nam',
+    status: 'Mới',
+    priority: 'Cao',
+    createdAt: '2026-03-31T10:15:00Z',
+    updatedAt: '2026-03-31T10:15:00Z',
+    recordId: 'ocr8'
+  },
+  {
+    id: 'ticket-ocr-7',
+    alertId: 'alert12',
+    title: 'Yêu cầu nộp bản sao công chứng - Pegatron',
+    description: 'Văn bản quét mờ, yêu cầu doanh nghiệp nộp bản sao công chứng để đối soát thủ công.',
+    enterpriseId: 'e3',
+    enterpriseName: 'Pegatron Vietnam',
+    status: 'Đang xử lý',
+    priority: 'Trung bình',
+    createdAt: '2026-03-31T10:30:00Z',
+    updatedAt: '2026-03-31T10:30:00Z',
+    recordId: 'ocr10'
   }
 ];

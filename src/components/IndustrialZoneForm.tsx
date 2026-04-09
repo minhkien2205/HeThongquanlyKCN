@@ -15,6 +15,8 @@ import {
 import { motion, AnimatePresence } from 'motion/react';
 import { IndustrialZone, UserRole } from '../types';
 import { MOCK_LAND_PLOTS } from '../data/mockData';
+import { auditService } from '../services/auditService';
+import { useAuth } from '../AuthContext';
 
 interface IndustrialZoneFormProps {
   zone?: IndustrialZone | null;
@@ -123,6 +125,8 @@ export const IndustrialZoneForm: React.FC<IndustrialZoneFormProps> = ({
     save(status);
   };
 
+  const { user } = useAuth();
+
   const save = (status: 'draft' | 'active') => {
     const finalZone: IndustrialZone = {
       id: zone?.id || Math.random().toString(36).substr(2, 9),
@@ -143,8 +147,29 @@ export const IndustrialZoneForm: React.FC<IndustrialZoneFormProps> = ({
       phone: formData.phone || '',
       last_updated: new Date().toISOString(),
       ds_nha_dau_tu: zone?.ds_nha_dau_tu || [],
-      toa_do: zone?.toa_do || [21.0, 107.2]
+      toa_do: zone?.toa_do || { lat: 21.0, lng: 107.2 }
     };
+
+    // Audit Logging
+    const details: any[] = [];
+    if (zone) {
+      if (zone.ten_kcn !== finalZone.ten_kcn) details.push({ field: 'Tên KCN', oldValue: zone.ten_kcn, newValue: finalZone.ten_kcn });
+      if (zone.trang_thai !== finalZone.trang_thai) details.push({ field: 'Trạng thái', oldValue: zone.trang_thai, newValue: finalZone.trang_thai });
+      if (zone.tong_dien_tich_ha !== finalZone.tong_dien_tich_ha) details.push({ field: 'Diện tích', oldValue: zone.tong_dien_tich_ha, newValue: finalZone.tong_dien_tich_ha });
+    }
+
+    auditService.addLog({
+      userId: user?.id || 'unknown',
+      userName: user?.fullName || 'Anonymous',
+      userEmail: user?.email,
+      action: zone ? 'Cập nhật' : 'Thêm mới',
+      module: 'Quản lý KCN',
+      summary: `${zone ? 'Cập nhật' : 'Thêm mới'} Khu công nghiệp: ${finalZone.ten_kcn}`,
+      status: 'success',
+      recordId: finalZone.id,
+      details: details.length > 0 ? details : undefined
+    });
+
     onSave(finalZone);
   };
 

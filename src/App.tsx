@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { IndustrialZone, UserRole, ActiveTab, LandPlot } from './types';
+import { IndustrialZone, UserRole, ActiveTab, LandPlot, OCRRecord } from './types';
 import { MOCK_ZONES } from './data/mockData';
 import G2BEnterprisePortal from './components/G2BEnterprisePortal';
 import G2BAdminPortal from './components/G2BAdminPortal';
@@ -11,7 +11,7 @@ import { IndustrialZonesList } from './components/IndustrialZonesList';
 import { IndustrialZoneDetail } from './components/IndustrialZoneDetail';
 import { IndustrialZoneForm } from './components/IndustrialZoneForm';
 import { motion, AnimatePresence } from 'motion/react';
-import { Factory, FileText, AlertCircle, Search, Filter, Download, Trash2, X } from 'lucide-react';
+import { Factory, FileText, AlertCircle, Search, Filter, Download, Trash2, X, FileSearch } from 'lucide-react';
 import { AuthProvider, useAuth } from './AuthContext';
 import { ConfigProvider } from './ConfigContext';
 import { LoginPage } from './LoginPage';
@@ -25,9 +25,18 @@ import { EnterpriseProjectModule } from './components/EnterpriseProjectModule';
 import { ProjectList } from './components/ProjectList';
 import { LegalRecords } from './components/LegalRecords';
 import { AIOCRRecords } from './components/AIOCRRecords';
+import { AIOCRChat } from './components/AIOCRChat';
+import { AIOCRVerification } from './components/AIOCRVerification';
+import { AIAnalyticsModal } from './components/AIAnalyticsModal';
+import { AIKnowledgeCorrectionQueue } from './components/AIKnowledgeCorrection.tsx';
 import { InfrastructureModule } from './components/InfrastructureModule';
+import { EnvironmentModule } from './components/EnvironmentModule';
+import { SafetyModule } from './components/SafetyModule';
+import { DashboardBI } from './components/DashboardBI';
 import { Toaster, toast } from 'sonner';
-import { BrowserRouter } from 'react-router-dom';
+import { BrowserRouter, Routes, Route } from 'react-router-dom';
+import { SSOCallback } from './components/SSOCallback';
+import { SSOExternalMock } from './components/SSOExternalMock';
 
 import { DebugTools } from './components/DebugTools';
 import { Enterprise } from './types';
@@ -147,7 +156,7 @@ const AppContent: React.FC = () => {
 
     switch (activeTab) {
       case 'dashboard':
-        return <Dashboard />;
+        return <Dashboard onNavigate={handleTabChange} />;
       case 'legal':
         return <LegalRecords />;
       case 'ocr':
@@ -192,6 +201,10 @@ const AppContent: React.FC = () => {
                     if (zone) setSelectedZoneForMap(zone);
                   }
                   setActiveTab('map');
+                }}
+                onViewEnterprise={(enterprise) => {
+                  setSelectedEnterprise(enterprise);
+                  setActiveTab('enterprises');
                 }}
               />
             ) : (
@@ -309,6 +322,12 @@ const AppContent: React.FC = () => {
           return <G2BEnterprisePortal />;
         }
         return <G2BAdminPortal />;
+      case 'chatbot':
+        return <AIOCRChat />;
+      case 'ai_analytics':
+        return <AIAnalyticsModal isOpen={true} onClose={() => setActiveTab('dashboard')} />;
+      case 'ai_correction':
+        return <AIKnowledgeCorrectionQueue />;
       case 'enterprises':
         if (selectedEnterprise) {
           return (
@@ -326,12 +345,45 @@ const AppContent: React.FC = () => {
                 }
                 setActiveTab('map');
               }}
+              onViewZone={(zone) => {
+                setSelectedZoneForDetail(zone);
+                setActiveTab('industrial_zones');
+              }}
             />
           );
         }
-        return <EnterpriseProjectModule onViewEnterpriseDetail={setSelectedEnterprise} />;
+        return (
+          <EnterpriseProjectModule 
+            onViewEnterpriseDetail={setSelectedEnterprise} 
+            onViewZoneDetail={(zone) => {
+              setSelectedZoneForDetail(zone);
+              setActiveTab('industrial_zones');
+            }}
+          />
+        );
       case 'infrastructure':
         return <InfrastructureModule />;
+      case 'environment':
+        return <EnvironmentModule />;
+      case 'safety':
+        return <SafetyModule zones={filteredZones} />;
+      case 'bi':
+        return (
+          <DashboardBI 
+            onNavigate={handleTabChange}
+            onViewOnMap={(target) => {
+              if ('ten_kcn' in target) {
+                setSelectedZoneForMap(target as IndustrialZone);
+                setSelectedPlotForMap(null);
+              } else {
+                setSelectedPlotForMap(target as LandPlot);
+                const zone = zones.find(z => z.id === (target as LandPlot).zoneId);
+                if (zone) setSelectedZoneForMap(zone);
+              }
+              setActiveTab('map');
+            }}
+          />
+        );
       case 'system_admin':
         return <SystemAdmin />;
       case 'profile':
@@ -386,7 +438,11 @@ export default function App() {
     <BrowserRouter>
       <ConfigProvider>
         <AuthProvider>
-          <AppContent />
+          <Routes>
+            <Route path="/auth/callback" element={<SSOCallback />} />
+            <Route path="/mock-iam" element={<SSOExternalMock />} />
+            <Route path="*" element={<AppContent />} />
+          </Routes>
         </AuthProvider>
       </ConfigProvider>
     </BrowserRouter>

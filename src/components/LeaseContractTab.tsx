@@ -344,7 +344,7 @@ export const LeaseContractTab: React.FC<LeaseContractTabProps> = ({ plots, role,
                           if (p.leaseHistory?.some(c => c.id === terminatingContract.id)) {
                             return {
                               ...p,
-                              status: 'available' as const,
+                              status: 'ready' as const,
                               currentContractId: undefined,
                               leaseHistory: p.leaseHistory.map(c => c.id === terminatingContract.id ? { ...c, status: 'terminated' as const } : c)
                             };

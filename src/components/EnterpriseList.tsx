@@ -171,7 +171,7 @@ export const EnterpriseList: React.FC<EnterpriseListProps> = ({ onViewDetail }) 
       {/* Header */}
       <div className="flex items-center justify-between">
         <div className="space-y-1">
-          <h1 className="text-3xl font-black text-slate-900 tracking-tight uppercase font-georgia">Doanh nghiệp & Dự án</h1>
+          <h1 className="text-[28px] font-black text-slate-900 tracking-tight not-italic font-verdana">Doanh nghiệp & Dự án</h1>
           <p className="text-slate-500 font-medium">Quản lý danh sách tổng hợp và tình hình thu hút đầu tư tại các KCN</p>
         </div>
         <div className="flex items-center gap-3">

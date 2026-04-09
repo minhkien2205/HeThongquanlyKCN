@@ -60,7 +60,7 @@ const VersionHistoryModal: React.FC<VersionHistoryModalProps> = ({
         : r
     ));
     
-    logAudit('RESTORE_VERSION', `Đã khôi phục tệp [${record.id}] từ ${record.version} về ${oldVersion.version}. Phiên bản mới: ${newVersionStr}`, record.id, 'HIGH');
+    logAudit('RESTORE_VERSION', `Đã khôi phục tệp [${record.id}] từ ${record.version} về ${oldVersion.version}. Phiên bản mới: ${newVersionStr}`, record.id);
     toast.success(`Đã khôi phục về phiên bản ${oldVersion.version}. Phiên bản hiện tại là ${newVersionStr}`);
     setConfirmRestore(null);
     onClose();

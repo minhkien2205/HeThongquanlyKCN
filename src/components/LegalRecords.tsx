@@ -251,7 +251,7 @@ export const LegalRecords: React.FC = () => {
       {/* Header */}
       <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 pt-4">
         <div className="space-y-1">
-          <h2 className="text-2xl font-black text-slate-900 tracking-tighter">Hồ sơ Pháp lý</h2>
+          <h1 className="text-2xl font-black text-slate-900 tracking-tighter font-verdana not-italic">Hồ sơ Pháp lý</h1>
           <p className="text-slate-500 text-sm font-medium">Quản lý kho giấy phép và hồ sơ tuân thủ toàn Khu công nghiệp</p>
         </div>
         <div className="flex items-center gap-3">

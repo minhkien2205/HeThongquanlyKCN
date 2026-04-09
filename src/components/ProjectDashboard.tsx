@@ -4,7 +4,9 @@ import {
   ProjectStatus, 
   ProjectDisbursement, 
   ProjectLaborReport, 
-  ProjectFieldPhoto 
+  ProjectFieldPhoto,
+  Enterprise,
+  IndustrialZone
 } from '../types';
 import { 
   ArrowLeft, 
@@ -26,14 +28,16 @@ import {
   Activity,
   ExternalLink,
   ChevronRight,
-  Plus
+  Plus,
+  History
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import { ProjectForm } from './ProjectForm';
 import { DisbursementReportForm } from './DisbursementReportForm';
 import { LaborReportForm } from './LaborReportForm';
 import { toast } from 'sonner';
-import { MOCK_PROJECTS } from '../data/mockData';
+import { MOCK_PROJECTS, MOCK_ENTERPRISES, MOCK_ZONES } from '../data/mockData';
+import { useAuth } from '../AuthContext';
 import { 
   BarChart, 
   Bar, 
@@ -52,9 +56,18 @@ interface ProjectDashboardProps {
   project: InvestmentProject;
   onBack: () => void;
   initialFormMode?: 'license' | 'adjust';
+  onViewEnterprise?: (enterprise: Enterprise) => void;
+  onViewZone?: (zone: IndustrialZone) => void;
 }
 
-export const ProjectDashboard: React.FC<ProjectDashboardProps> = ({ project, onBack, initialFormMode }) => {
+export const ProjectDashboard: React.FC<ProjectDashboardProps> = ({ 
+  project, 
+  onBack, 
+  initialFormMode,
+  onViewEnterprise,
+  onViewZone
+}) => {
+  const { user } = useAuth();
   const [activeTab, setActiveTab] = useState<'overview' | 'disbursement' | 'field' | 'legal'>('overview');
   const [showStatusModal, setShowStatusModal] = useState(false);
   const [showForm, setShowForm] = useState<{ mode: 'license' | 'adjust' } | null>(
@@ -118,7 +131,7 @@ export const ProjectDashboard: React.FC<ProjectDashboardProps> = ({ project, onB
             </button>
             <div className="space-y-1">
               <div className="flex items-center gap-3">
-                <h1 className="text-2xl font-black text-slate-900 tracking-tight uppercase font-georgia">
+                <h1 className="text-[28px] font-black text-slate-900 tracking-tight font-verdana not-italic">
                   {currentProject.name}
                 </h1>
                 <span className="px-3 py-1 bg-blue-50 text-blue-700 text-xs font-bold rounded-full border border-blue-100">
@@ -126,19 +139,42 @@ export const ProjectDashboard: React.FC<ProjectDashboardProps> = ({ project, onB
                 </span>
               </div>
               <div className="flex items-center gap-4 text-sm text-slate-500 font-medium">
-                <div className="flex items-center gap-1.5">
+                <button 
+                  onClick={() => {
+                    const ent = MOCK_ENTERPRISES.find(e => e.id === currentProject.enterpriseId);
+                    if (ent) onViewEnterprise?.(ent);
+                  }}
+                  className="flex items-center gap-1.5 hover:text-blue-600 transition-colors"
+                >
                   <Building2 size={16} />
                   {currentProject.enterpriseName}
-                </div>
-                <div className="flex items-center gap-1.5">
+                </button>
+                <button 
+                  onClick={() => {
+                    const zone = MOCK_ZONES.find(z => z.id === currentProject.industrialZoneId);
+                    if (zone) onViewZone?.(zone);
+                  }}
+                  className="flex items-center gap-1.5 hover:text-blue-600 transition-colors"
+                >
                   <MapPin size={16} />
                   {currentProject.industrialZoneName} • {currentProject.landPlotCode}
-                </div>
+                </button>
               </div>
             </div>
           </div>
 
           <div className="flex items-center gap-3">
+            {user?.role === 'admin' && (
+              <button 
+                onClick={() => {
+                  toast.info('Đang chuyển đến tab Bảo mật & Audit...');
+                }}
+                className="flex items-center gap-2 px-4 py-2 border border-slate-200 text-slate-600 rounded-lg font-bold text-sm hover:bg-slate-50 transition-all"
+              >
+                <History size={18} />
+                Lịch sử Audit
+              </button>
+            )}
             <button className="flex items-center gap-2 px-4 py-2 border border-slate-200 text-slate-600 rounded-lg font-bold text-sm hover:bg-slate-50 transition-all">
               <Download size={18} />
               Xuất PDF
@@ -610,7 +646,11 @@ export const ProjectDashboard: React.FC<ProjectDashboardProps> = ({ project, onB
                             <td className="px-8 py-4 text-sm text-slate-500">{item.note}</td>
                             <td className="px-8 py-4 text-right">
                               <div className="flex items-center justify-end gap-2">
-                                {item.isSigned && <ShieldCheck size={16} className="text-emerald-500" title="Đã ký số" />}
+                                {item.isSigned && (
+                                  <span title="Đã ký số">
+                                    <ShieldCheck size={16} className="text-emerald-500" />
+                                  </span>
+                                )}
                                 <button 
                                   onClick={() => {
                                     toast.error("Không thể tải tệp tin lúc này. Vui lòng thử lại sau hoặc báo cáo quản trị viên.");
@@ -670,7 +710,11 @@ export const ProjectDashboard: React.FC<ProjectDashboardProps> = ({ project, onB
                             <td className="px-8 py-4 text-sm text-slate-500">{item.note}</td>
                             <td className="px-8 py-4 text-right">
                               <div className="flex items-center justify-end gap-2">
-                                {item.isSigned && <ShieldCheck size={16} className="text-emerald-500" title="Đã ký số" />}
+                                {item.isSigned && (
+                                  <span title="Đã ký số">
+                                    <ShieldCheck size={16} className="text-emerald-500" />
+                                  </span>
+                                )}
                                 <button 
                                   onClick={() => {
                                     toast.error("Không thể tải tệp tin lúc này. Vui lòng thử lại sau hoặc báo cáo quản trị viên.");

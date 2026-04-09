@@ -131,7 +131,7 @@ export const InfrastructureReports: React.FC = () => {
   
   // Advanced Filters State
   const [filters, setFilters] = useState({
-    zones: user?.dataScope || ['KCN Yên Phong'],
+    zones: Array.isArray(user?.dataScope) ? user.dataScope : (user?.dataScope ? [user.dataScope] : ['KCN Yên Phong']),
     infraGroup: 'Tất cả'
   });
   const [appliedFilters, setAppliedFilters] = useState(filters);
@@ -392,7 +392,10 @@ export const InfrastructureReports: React.FC = () => {
               <div className="p-8 border-t border-slate-100 bg-slate-50/50 flex gap-3">
                 <button 
                   onClick={() => {
-                    setFilters({ zones: user?.dataScope || ['KCN Yên Phong'], infraGroup: 'Tất cả' });
+                    const defaultZones = Array.isArray(user?.dataScope) 
+                      ? user.dataScope 
+                      : (user?.dataScope ? [user.dataScope] : ['KCN Yên Phong']);
+                    setFilters({ zones: defaultZones, infraGroup: 'Tất cả' });
                   }}
                   className="flex-1 py-4 bg-white border border-slate-200 text-slate-600 rounded-2xl text-sm font-black hover:bg-slate-50 transition-all"
                 >

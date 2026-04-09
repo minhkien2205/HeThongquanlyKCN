@@ -20,6 +20,8 @@ import { InvestmentProject, ProjectStatus, AuditLog } from '../types';
 import { MOCK_ENTERPRISES, MOCK_ZONES, MOCK_LAND_PLOTS, MOCK_AUDIT_LOGS } from '../data/mockData';
 import { useConfig } from '../ConfigContext';
 import { toast } from 'sonner';
+import { auditService } from '../services/auditService';
+import { useAuth } from '../AuthContext';
 
 interface ProjectFormProps {
   project?: InvestmentProject | null;
@@ -146,23 +148,37 @@ export const ProjectForm: React.FC<ProjectFormProps> = ({
     return true;
   };
 
+  const { user } = useAuth();
+
   const handleSave = () => {
     if (!validate()) return;
 
-    const auditLog: AuditLog = {
-      id: `log-${Date.now()}`,
-      userId: 'admin-01',
-      userName: 'Nguyễn Văn A',
-      timestamp: new Date().toISOString(),
-      module: 'Dự án',
-      recordId: project?.id || 'new',
-      action: mode === 'create' ? 'Khởi tạo Dự án' : mode === 'license' ? 'Cấp phép IRC' : 'Điều chỉnh dự án',
-      details: mode === 'adjust' 
-        ? `Điều chỉnh dự án lần ${formData.ircRevision}: ${formData.revisionReason}`
-        : `Thực hiện ${mode === 'create' ? 'khởi tạo' : 'cấp phép'} dự án ${formData.name}`
-    };
+    const finalProject = {
+      ...project,
+      ...formData,
+      id: project?.id || `p-${Date.now()}`,
+      createdAt: project?.createdAt || new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+    } as InvestmentProject;
 
-    MOCK_AUDIT_LOGS.unshift(auditLog);
+    const details: any[] = [];
+    if (project) {
+      if (project.name !== finalProject.name) details.push({ field: 'Tên dự án', oldValue: project.name, newValue: finalProject.name });
+      if (project.status !== finalProject.status) details.push({ field: 'Trạng thái', oldValue: project.status, newValue: finalProject.status });
+      if (project.totalInvestmentUSD !== finalProject.totalInvestmentUSD) details.push({ field: 'Tổng vốn đầu tư (USD)', oldValue: project.totalInvestmentUSD, newValue: finalProject.totalInvestmentUSD });
+    }
+
+    auditService.addLog({
+      userId: user?.id || 'unknown',
+      userName: user?.fullName || 'Anonymous',
+      userEmail: user?.email,
+      action: mode === 'create' ? 'Khởi tạo Dự án' : mode === 'license' ? 'Cấp phép IRC' : 'Điều chỉnh dự án',
+      module: 'Quản lý Dự án',
+      summary: `${mode === 'create' ? 'Khởi tạo' : mode === 'license' ? 'Cấp phép' : 'Điều chỉnh'} dự án: ${finalProject.name}`,
+      status: 'success',
+      recordId: finalProject.id,
+      details: details.length > 0 ? details : undefined
+    });
 
     // US 06.06: GIS Trigger
     if (mode === 'adjust') {
@@ -174,13 +190,7 @@ export const ProjectForm: React.FC<ProjectFormProps> = ({
       }
     }
 
-    onSave({
-      ...project,
-      ...formData,
-      id: project?.id || `p-${Date.now()}`,
-      createdAt: project?.createdAt || new Date().toISOString(),
-      updatedAt: new Date().toISOString(),
-    } as InvestmentProject);
+    onSave(finalProject);
   };
 
   return (

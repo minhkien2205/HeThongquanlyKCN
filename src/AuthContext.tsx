@@ -7,6 +7,8 @@ interface AuthContextType {
   user: User | null;
   status: AuthStatus;
   login: (username: string, password: string) => Promise<{ success: boolean; error?: string; mfaRequired?: boolean }>;
+  loginWithSSO: () => void;
+  handleSSOCallback: (code: string) => Promise<{ success: boolean; error?: string; mfaRequired?: boolean }>;
   verifyOtp: (otp: string, rememberDevice: boolean) => Promise<{ success: boolean; error?: string; isLockedOut?: boolean }>;
   forgotPassword: (email: string) => Promise<{ success: boolean; error?: string }>;
   verifyRecoveryOtp: (otp: string) => Promise<{ success: boolean; error?: string }>;
@@ -43,17 +45,25 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     const initialRoles = saved ? JSON.parse(saved) : MOCK_ROLES;
     
     // Ensure all roles have all modules defined in PERMISSION_GROUPS
-    return initialRoles.map((role: Role) => ({
-      ...role,
-      permissions: PERMISSION_GROUPS.map(group => {
-        const existing = role.permissions.find(p => p.module === group.id);
-        return existing || {
-          module: group.id,
-          moduleName: group.name,
-          actions: { view: false, create: false, edit: false, delete: false, export: false }
-        };
-      })
-    }));
+    return initialRoles.map((role: Role) => {
+      const mockRole = MOCK_ROLES.find(r => r.id === role.id || r.name === role.name);
+      
+      return {
+        ...role,
+        permissions: PERMISSION_GROUPS.map(group => {
+          const existing = role.permissions.find(p => p.module === group.id);
+          if (existing) return existing;
+          
+          // If not in existing, check if it's in MOCK_ROLES for this role
+          const mockPermission = mockRole?.permissions.find(p => p.module === group.id);
+          return mockPermission || {
+            module: group.id,
+            moduleName: group.name,
+            actions: { view: false, create: false, edit: false, delete: false, export: false }
+          };
+        })
+      };
+    });
   });
 
   useEffect(() => {
@@ -92,17 +102,23 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     }
   }, []);
 
-  // US 06.06: Session Timeout Simulation
+  // US 14.01: Session Timeout (15-30 minutes)
   useEffect(() => {
     if (status !== 'authenticated') return;
 
-    const timeoutMs = (config.parameters?.sessionTimeoutMinutes || 30) * 60 * 1000;
+    // Default to 15 minutes if not specified, capped at 30
+    let timeoutMinutes = config.parameters?.sessionTimeoutMinutes || 15;
+    if (timeoutMinutes < 15) timeoutMinutes = 15;
+    if (timeoutMinutes > 30) timeoutMinutes = 30;
+    
+    const timeoutMs = timeoutMinutes * 60 * 1000;
     
     const checkTimeout = () => {
       const now = Date.now();
       if (now - lastActivityRef.current > timeoutMs) {
         logout();
-        alert('Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.');
+        // Use a more modern notification if possible, but alert is requested in US
+        alert('Phiên đăng nhập đã hết hạn do không hoạt động. Vui lòng đăng nhập lại.');
       }
     };
 
@@ -110,27 +126,31 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       lastActivityRef.current = Date.now();
     };
 
-    const interval = setInterval(checkTimeout, 60000); // Check every minute
+    const interval = setInterval(checkTimeout, 30000); // Check every 30 seconds
     window.addEventListener('mousemove', updateActivity);
     window.addEventListener('keydown', updateActivity);
     window.addEventListener('click', updateActivity);
+    window.addEventListener('scroll', updateActivity);
 
     return () => {
       clearInterval(interval);
       window.removeEventListener('mousemove', updateActivity);
       window.removeEventListener('keydown', updateActivity);
       window.removeEventListener('click', updateActivity);
+      window.removeEventListener('scroll', updateActivity);
     };
   }, [status, config.parameters?.sessionTimeoutMinutes]);
 
   const logAudit = async (action: string, details?: any) => {
-    if (!user) return;
+    // If user is not logged in yet (e.g. during SSO callback), we might still want to log
+    const userId = user?.id || details?.userId || 'anonymous';
+    const email = user?.email || details?.email || 'N/A';
     
     const auditLogs = JSON.parse(localStorage.getItem('smartipm_audit_logs') || '[]');
     const newLog = {
       id: Math.random().toString(36).substr(2, 9),
-      userId: user.id,
-      email: user.email,
+      userId,
+      email,
       action,
       details,
       timestamp: new Date().toISOString(),
@@ -205,17 +225,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         localStorage.setItem(`smartipm_disabled_${usernameKey}`, 'true');
         
         // Log security event manually
-        const auditLogs = JSON.parse(localStorage.getItem('smartipm_audit_logs') || '[]');
-        auditLogs.unshift({
-          id: Math.random().toString(36).substr(2, 9),
-          userId: foundUser.id,
-          email: foundUser.email,
-          action: `Tài khoản bị khóa do nhập sai mật khẩu quá ${maxFailures} lần`,
-          timestamp: new Date().toISOString(),
-          ip: '14.232.x.x',
-          userAgent: navigator.userAgent
-        });
-        localStorage.setItem('smartipm_audit_logs', JSON.stringify(auditLogs.slice(0, 100)));
+        await logAudit(`Tài khoản bị khóa do nhập sai mật khẩu quá ${maxFailures} lần`, { userId: foundUser.id, email: foundUser.email });
 
         return {
           success: false,
@@ -231,6 +241,80 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     }
 
     return { success: false, error: 'Thông tin tài khoản hoặc mật khẩu không chính xác!' };
+  };
+
+  // US 14.01: SSO Integration
+  const loginWithSSO = () => {
+    // Clear existing session before SSO
+    setUser(null);
+    setStatus('unauthenticated');
+    localStorage.removeItem('smartipm_user');
+
+    const clientId = 'smartipm_client_id';
+    const redirectUri = encodeURIComponent(`${window.location.origin}/auth/callback`);
+    const state = Math.random().toString(36).substring(7);
+    localStorage.setItem('sso_state', state);
+
+    // Redirect to internal mock IAM page instead of external URL
+    const mockIamUrl = `/mock-iam?client_id=${clientId}&redirect_uri=${redirectUri}&state=${state}&response_type=code&scope=openid%20email%20profile`;
+    
+    console.log('Redirecting to Mock IAM:', mockIamUrl);
+    window.location.href = mockIamUrl;
+  };
+
+  const handleSSOCallback = async (code: string) => {
+    // 1. Verify state (CSRF protection)
+    const savedState = localStorage.getItem('sso_state');
+    const params = new URLSearchParams(window.location.search);
+    const state = params.get('state');
+
+    if (state !== savedState) {
+      await logAudit('Đăng nhập SSO thất bại: Sai lệch state (CSRF)', { code });
+      return { success: false, error: 'Xác thực SSO thất bại: Yêu cầu không hợp lệ.' };
+    }
+
+    // 2. Exchange code for token (Mocked)
+    // In a real app, this would be a backend call
+    const mockEmail = 'nguyenminhkien220504@gmail.com'; // Default user email
+    
+    // 3. Role Mapping (RBAC)
+    // Always check MOCK_USERS first for the test account to ensure latest settings (MFA, etc.)
+    let foundUser = MOCK_USERS.find(u => u.email === mockEmail);
+    
+    if (!foundUser) {
+      foundUser = allUsers.find(u => u.email === mockEmail);
+    } else {
+      // Update allUsers with the latest from MOCK_USERS if it's our test user
+      setAllUsers(prev => {
+        const filtered = prev.filter(u => u.email !== mockEmail);
+        return [...filtered, foundUser!];
+      });
+    }
+
+    if (!foundUser || !foundUser.role) {
+      await logAudit('Từ chối truy cập: Tài khoản đăng nhập SSO thành công nhưng không có quyền phân hệ', { email: mockEmail });
+      return { 
+        success: false, 
+        error: 'Tài khoản của bạn chưa được cấp quyền truy cập Hệ thống quản lý khu công nghiệp. Vui lòng liên hệ Ban quản lý để được hỗ trợ.' 
+      };
+    }
+
+    // 4. Success: Initialize Session
+    setUser(foundUser);
+    lastActivityRef.current = Date.now();
+    
+    await logAudit(`Đăng nhập thành công qua SSO - ${foundUser.username} - ${new Date().toLocaleString()} - 14.232.x.x`, { userId: foundUser.id, email: foundUser.email });
+
+    // 5. Check for MFA
+    if (foundUser.mfaEnabled || foundUser.mfaSetupRequired) {
+      setStatus('unauthenticated'); // Ensure we are in unauthenticated state for OTP
+      localStorage.removeItem('smartipm_user'); // Clear any existing session
+      return { success: true, mfaRequired: true };
+    }
+
+    setStatus('authenticated');
+    localStorage.setItem('smartipm_user', JSON.stringify(foundUser));
+    return { success: true };
   };
 
   const verifyOtp = async (otp: string, rememberDevice: boolean) => {
@@ -429,6 +513,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       user, 
       status, 
       login, 
+      loginWithSSO,
+      handleSSOCallback,
       verifyOtp,
       forgotPassword,
       verifyRecoveryOtp,

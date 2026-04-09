@@ -5,6 +5,7 @@ import {
   Marker, 
   Popup, 
   useMap, 
+  useMapEvents,
   LayersControl,
   LayerGroup,
   Circle,
@@ -343,6 +344,15 @@ export const InfrastructureMap: React.FC<InfrastructureMapProps> = ({ onViewAsse
     );
   };
 
+  const MapEvents = () => {
+    useMapEvents({
+      zoomend: (e) => {
+        setMapZoom(e.target.getZoom());
+      },
+    });
+    return null;
+  };
+
   return (
     <div className="relative w-full h-full bg-slate-100 overflow-hidden flex">
       {/* Map Area */}
@@ -352,8 +362,8 @@ export const InfrastructureMap: React.FC<InfrastructureMapProps> = ({ onViewAsse
           zoom={mapZoom} 
           style={{ height: '100%', width: '100%' }}
           zoomControl={false}
-          onzoomend={(e) => setMapZoom(e.target.getZoom())}
         >
+          <MapEvents />
           <LayersControl position="topright">
             <LayersControl.BaseLayer checked name="Bản đồ GIS (Địa hình)">
               <TileLayer

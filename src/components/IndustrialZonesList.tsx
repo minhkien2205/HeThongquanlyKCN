@@ -123,7 +123,7 @@ export const IndustrialZonesList: React.FC<IndustrialZonesListProps> = ({
       {/* Header */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
-          <h1 className="text-3xl font-black text-slate-900 tracking-tighter italic font-serif">
+          <h1 className="text-[28px] font-black text-slate-900 tracking-tighter not-italic font-verdana">
             {showDraftsOnly ? 'DANH SÁCH BẢN NHÁP' : 'QUẢN LÝ KHU CÔNG NGHIỆP'}
           </h1>
           <p className="text-slate-500 text-sm font-medium mt-1 uppercase tracking-widest">

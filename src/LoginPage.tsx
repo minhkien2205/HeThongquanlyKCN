@@ -7,7 +7,7 @@ import { User, Lock, Eye, EyeOff, AlertCircle, Loader2, ShieldCheck, ArrowLeft, 
 type LoginStep = 'login' | 'otp' | 'forgot-password' | 'verify-recovery-otp' | 'reset-password' | 'reset-success';
 
 export const LoginPage: React.FC = () => {
-  const { login, verifyOtp, forgotPassword, verifyRecoveryOtp, resetPassword } = useAuth();
+  const { login, loginWithSSO, verifyOtp, forgotPassword, verifyRecoveryOtp, resetPassword } = useAuth();
   const { config } = useConfig();
   const [step, setStep] = useState<LoginStep>('login');
   const [username, setUsername] = useState('');
@@ -24,6 +24,14 @@ export const LoginPage: React.FC = () => {
   const [isLoading, setIsLoading] = useState(false);
   const [emptyFields, setEmptyFields] = useState<string[]>([]);
   const [countdown, setCountdown] = useState(60);
+  const { user, status } = useAuth();
+
+  useEffect(() => {
+    if (user && status === 'unauthenticated' && step === 'login') {
+      setStep('otp');
+      setCountdown(60);
+    }
+  }, [user, status, step]);
 
   useEffect(() => {
     let timer: any;
@@ -52,8 +60,12 @@ export const LoginPage: React.FC = () => {
     try {
       const result = await login(username, password);
       if (result.success) {
-        setStep('otp');
-        setCountdown(60);
+        if (result.mfaRequired) {
+          setStep('otp');
+          setCountdown(60);
+        } else {
+          // Success
+        }
       } else {
         setError(result.error || 'Đăng nhập thất bại');
       }
@@ -62,6 +74,11 @@ export const LoginPage: React.FC = () => {
     } finally {
       setIsLoading(false);
     }
+  };
+
+  const handleSSOLogin = () => {
+    setIsLoading(true);
+    loginWithSSO();
   };
 
   const handleOtpChange = (index: number, value: string) => {
@@ -285,6 +302,27 @@ export const LoginPage: React.FC = () => {
         className="w-full bg-blue-600 hover:bg-blue-700 disabled:bg-blue-600/50 text-white font-bold py-3.5 rounded-xl shadow-lg shadow-blue-600/20 transition-all flex items-center justify-center gap-2"
       >
         {isLoading ? <Loader2 className="animate-spin" size={20} /> : 'ĐĂNG NHẬP'}
+      </button>
+
+      <div className="relative my-8">
+        <div className="absolute inset-0 flex items-center">
+          <div className="w-full border-t border-white/10"></div>
+        </div>
+        <div className="relative flex justify-center text-xs uppercase">
+          <span className="bg-[#1a2235] px-4 text-slate-500 font-bold tracking-widest">Hoặc</span>
+        </div>
+      </div>
+
+      <button 
+        type="button"
+        onClick={handleSSOLogin}
+        disabled={isLoading}
+        className="w-full bg-white/5 hover:bg-white/10 border border-white/10 text-white font-bold py-3.5 rounded-xl transition-all flex items-center justify-center gap-3 group"
+      >
+        <div className="w-6 h-6 bg-blue-500 rounded flex items-center justify-center group-hover:scale-110 transition-transform">
+          <ShieldCheck size={14} className="text-white" />
+        </div>
+        <span>ĐĂNG NHẬP BẰNG SSO NỘI BỘ</span>
       </button>
     </form>
   );

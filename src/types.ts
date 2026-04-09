@@ -12,7 +12,7 @@ export interface IndustrialZone {
   last_updated: string;
   huyen_thi_xa: string;
   tinh_thanh: string;
-  trang_thai: 'draft' | 'active' | 'implementing' | 'suspended' | 'locked';
+  trang_thai: 'draft' | 'active' | 'implementing' | 'suspended' | 'locked' | 'trong_nhieu' | 'trung_binh' | 'gan_day';
   chu_dau_tu?: string;
   mst?: string;
   management_unit?: string;
@@ -99,6 +99,7 @@ export interface SystemParameters {
   passwordPolicy: {
     minLength: number;
     requireUppercase: boolean;
+    requireLowercase: boolean;
     requireNumber: boolean;
     requireSpecialChar: boolean;
   };
@@ -119,13 +120,39 @@ export interface NotificationTemplate {
   id: string;
   name: string;
   eventGroup: string;
-  channel: 'Email' | 'SMS' | 'Push';
+  channel: 'Email' | 'SMS' | 'Push' | 'Zalo';
   subject?: string;
   content: string;
   status: 'active' | 'inactive';
   variables: string[];
   createdAt: string;
   updatedAt: string;
+}
+
+export interface NotificationJob {
+  id: string;
+  eventId: string; // e.g., 'G2B_STATUS_CHANGE'
+  recipientId: string;
+  data: Record<string, string>;
+  priority: 'NORMAL' | 'CRITICAL';
+  status: 'PENDING' | 'PROCESSING' | 'RETRYING' | 'COMPLETED' | 'FAILED' | 'SKIPPED';
+  retryCount: number;
+  nextRetryAt?: string;
+  createdAt: string;
+  error?: string;
+}
+
+export interface NotificationLog {
+  id: string;
+  jobId: string;
+  recipientId: string;
+  recipientAddress: string; // Masked: nguyenvan**@gmail.com
+  channel: 'Email' | 'SMS' | 'Push' | 'Zalo';
+  content: string;
+  status: 'success' | 'failed' | 'skipped';
+  errorMessage?: string;
+  timestamp: string;
+  providerResponse?: any;
 }
 
 export interface SystemConfig {
@@ -155,6 +182,20 @@ export interface TicketG2B {
   messages: { id: string; senderId: string; senderName: string; content: string; timestamp: string; isPublic: boolean; attachments?: { name: string; url: string }[] }[];
   linkedWorkOrderId?: string;
   workOrderStatus?: 'pending' | 'in_progress' | 'completed';
+  slaRuleId?: string;
+  slaStartTime?: string;
+  slaPausedAt?: string;
+  slaAccumulatedTime?: number; // in milliseconds
+  kcnId?: string; // Industrial Zone ID for data scoping
+  csat?: {
+    rating: number; // 1-5
+    comment?: string;
+    submittedAt: string;
+    isSyncedToDVC?: boolean;
+    dvcSyncRetryCount?: number;
+    dvcSyncError?: string;
+  };
+  isCsatSkipped?: boolean;
 }
 
 export interface AIChatMessage {
@@ -162,7 +203,7 @@ export interface AIChatMessage {
   role: 'user' | 'assistant';
   content: string;
   timestamp: string;
-  citations?: { title: string; url: string }[];
+  citations?: { id: string; title: string; page?: number; recordId: string; url?: string }[];
 }
 
 export interface EnvAlert {
@@ -182,6 +223,7 @@ export interface User {
   phone: string;
   role: string;
   fullName: string;
+  name?: string;
   status: 'active' | 'locked';
   mfaEnabled: boolean;
   mfaSetupRequired?: boolean;
@@ -192,7 +234,17 @@ export interface User {
   position?: string;
   departmentId?: string;
   enterpriseId?: string;
+  tenantId?: string;
+  zoneId?: string;
+  managedKcnIds?: string[];
+  mst?: string;
   dataScope?: string | string[];
+  notifications?: {
+    email: boolean;
+    sms: boolean;
+    push: boolean;
+    zalo: boolean;
+  };
   settings?: {
     mfaEnabled?: boolean;
     digitalSignature?: {
@@ -230,6 +282,8 @@ export type LandPlotStatus =
   | 'ready'         // Giai đoạn 3 - Sẵn sàng cho thuê (Màu Xanh lá cây)
   | 'negotiating'   // Giai đoạn 4 - Đang đàm phán (Màu Vàng)
   | 'leased'        // Giai đoạn 5 - Đã cho thuê / Bàn giao (Màu Xanh dương)
+  | 'available'
+  | 'occupied'
   | 'archived_split' // Đã tách thửa
   | 'archived_merged'; // Đã gộp thửa
 
@@ -261,6 +315,7 @@ export interface LandPlot {
   last_updated?: string;
   leaseHistory?: LeaseContract[];
   currentContractId?: string; // ID of the active contract
+  industrialZoneName?: string;
 }
 
 export interface GISLayerPoint {
@@ -372,6 +427,7 @@ export interface Enterprise {
   openTicketsCount: number;
   licenses: EnterpriseLicense[];
   violations: EnterpriseViolation[];
+  landPlotIds?: string[];
   
   createdAt: string;
   updatedAt: string;
@@ -558,6 +614,17 @@ export interface FileVersion {
   comment?: string;
 }
 
+export interface ExtractionField {
+  id: string;
+  label: string;
+  aiValue: string;
+  verifiedValue: string;
+  confidence: number;
+  isReviewed: boolean;
+}
+
+export type AIKnowledgeStatus = 'Chờ nạp AI' | 'Đang xử lý' | 'Đã sẵn sàng tra cứu' | 'Lỗi nạp AI';
+
 export interface OCRRecord {
   id: string;
   recordCode: string;
@@ -577,7 +644,10 @@ export interface OCRRecord {
   originalPath?: string;
   retentionDays?: number;
   type: string;
+  recordType?: string;
   folderId: string;
+  industrialZoneId?: string;
+  enterpriseId?: string;
   linkedObject: {
     id: string;
     name: string;
@@ -586,11 +656,65 @@ export interface OCRRecord {
   documentNumber: string;
   expiryDate: string;
   status: 'Hợp lệ' | 'Sắp hết hạn' | 'Hết hạn';
-  ocrResult: 'Thành công' | 'Cần kiểm tra' | 'Chờ xử lý';
+  ocrResult: 'Thành công' | 'Cần kiểm tra' | 'Chờ xử lý' | 'Lỗi lập chỉ mục';
+  aiStatus?: AIKnowledgeStatus;
+  aiVersion?: string;
   fileUrl?: string;
   tags?: string[];
+  raw_ocr_data?: Record<string, string>;
+  verified_data?: Record<string, string>;
+  extractionFields?: ExtractionField[];
   createdAt: string;
   updatedAt: string;
+}
+
+export interface AIAuditLog {
+  id: string;
+  userId: string;
+  userName: string;
+  userRole: string;
+  question: string;
+  answer: string;
+  rawPrompt?: string;
+  filters: {
+    kcnIds: string[];
+    departmentId?: string;
+    enterpriseId?: string;
+    mst?: string;
+  };
+  resultCount: number;
+  status: 'SUCCESS' | 'DENIED' | 'ERROR';
+  ipAddress?: string;
+  timestamp: string;
+}
+
+export interface AIFeedback {
+  id: string;
+  messageId: string;
+  userId: string;
+  userName: string;
+  rating: 'up' | 'down';
+  comment?: string;
+  timestamp: string;
+}
+
+export interface AIHotTopic {
+  keyword: string;
+  count: number;
+  enterprises: string[];
+  sessions: string[];
+}
+
+export interface AIKnowledgeCorrection {
+  id: string;
+  question: string;
+  originalAnswer: string;
+  goldStandardAnswer?: string;
+  status: 'pending' | 'resolved';
+  reason: 'downvoted' | 'no_knowledge';
+  assignedTo?: string;
+  createdAt: string;
+  resolvedAt?: string;
 }
 
 export interface FolderPermission {
@@ -624,14 +748,89 @@ export interface AuditLog {
   id: string;
   userId: string;
   userName: string;
+  userEmail?: string;
   action: string;
-  details: string;
-  timestamp: string;
   module: string;
-  recordId: string;
-  ipAddress?: string;
-  fileIds?: string[];
+  summary: string;
+  details?: string | {
+    field: string;
+    oldValue: any;
+    newValue: any;
+  }[];
+  timestamp: string;
+  ipAddress: string;
+  status: 'success' | 'warning' | 'error';
+  recordId?: string;
   priority?: 'LOW' | 'MEDIUM' | 'HIGH';
+}
+
+export interface ComplianceAlert {
+  id: string;
+  recordId: string;
+  recordName: string;
+  recordCode: string;
+  enterpriseId: string;
+  enterpriseName: string;
+  industrialZoneId: string;
+  industrialZoneName: string;
+  type: 'LOW_CONFIDENCE' | 'EXPIRING' | 'EXPIRED' | 'CONFLICT';
+  severity: 'CRITICAL' | 'HIGH' | 'MEDIUM';
+  status: 'OPEN' | 'RESOLVED' | 'IGNORED';
+  description: string;
+  createdAt: string;
+  resolvedAt?: string;
+  ignoredAt?: string;
+  ignoredBy?: string;
+  ignoreReason?: string;
+  ticketId?: string;
+}
+
+export interface ComplianceTicket {
+  id: string;
+  alertId: string;
+  title: string;
+  description: string;
+  enterpriseId: string;
+  enterpriseName: string;
+  status: 'Mới' | 'Đang xử lý' | 'Hoàn thành' | 'Chờ phê duyệt';
+  priority: 'Thấp' | 'Trung bình' | 'Cao' | 'Khẩn cấp';
+  createdAt: string;
+  updatedAt: string;
+  recordId: string;
+}
+
+export interface SafetyAsset {
+  id: string;
+  code: string;
+  name: string;
+  type: string;
+  category: 'pccc' | 'atld' | 'other';
+  location: string;
+  coordinates: { lat: number; lng: number };
+  status: 'ready' | 'maintenance' | 'danger';
+  inspectionCycleMonths: number;
+  lastInspectionDate: string;
+  nextInspectionDate: string;
+  managementUnit: string;
+  notes?: string;
+  inspectionReports: { id: string; fileName: string; url: string; date: string }[];
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface SafetyAuditLog {
+  id: string;
+  assetId: string;
+  userId: string;
+  userName: string;
+  action: 'CREATE' | 'UPDATE' | 'DELETE' | 'INSPECTION_UPDATE';
+  timestamp: string;
+  ipAddress: string;
+  changes: {
+    field: string;
+    oldValue: any;
+    newValue: any;
+  }[];
 }
 
 export type AuthStatus = 'unauthenticated' | 'authenticated';
@@ -647,12 +846,248 @@ export type ActiveTab =
   | 'safety' 
   | 'g2b' 
   | 'chatbot' 
+  | 'ai_analytics'
+  | 'ai_correction'
   | 'ocr' 
   | 'bi' 
   | 'system_admin'
   | 'drafts'
   | 'profile'
   | 'settings';
+
+export interface MonitoringStation {
+  id: string;
+  code: string; // e.g., ST-NT-VSIP1-01
+  name: string;
+  type: 'waste_water' | 'exhaust_gas';
+  status: 'connected' | 'disconnected';
+  lastHeartbeat: string;
+  enterpriseId: string;
+  enterpriseName: string;
+  industrialZoneId: string;
+  industrialZoneName: string;
+}
+
+export interface InfrastructureStatus {
+  tlsActive: boolean;
+  authTokenVerified: boolean;
+  timeSeriesConnected: boolean;
+  nasConnected: boolean;
+}
+
+export interface RawPayloadLog {
+  id: string;
+  timestamp: string;
+  checksum: string;
+  payload: string;
+  stationId: string;
+  stationName: string;
+  status: 'success' | 'malformed' | 'unauthorized';
+}
+
+export interface EnvironmentalIncident {
+  id: string;
+  stationId: string;
+  stationName: string;
+  industrialZoneId: string;
+  enterpriseId: string;
+  timestamp: string;
+  metric: string;
+  value: number;
+  threshold: string;
+  status: 'open' | 'resolved';
+  description: string;
+  repeatCount: number;
+  lastOccurrence: string;
+  coordinates: { lat: number; lng: number };
+}
+
+export interface IncidentAuditLog {
+  id: string;
+  incidentId: string;
+  userId: string;
+  userName: string;
+  timestamp: string;
+  oldStatus: string;
+  newStatus: string;
+  action: string;
+}
+
+export interface SafetyKPI {
+  id: string;
+  label: string;
+  value: number;
+  unit: string;
+  trend: 'up' | 'down' | 'neutral';
+  trendValue: string;
+  icon: string;
+  color: string;
+  isSensitive?: boolean;
+}
+
+export interface EmergencyIncident {
+  id: string;
+  title: string;
+  description: string;
+  type: 'fire' | 'accident' | 'leak' | 'other';
+  severity: 'critical' | 'high' | 'medium' | 'low';
+  status: 'Mới' | 'Đang xử lý' | 'Đã kiểm soát' | 'Đóng';
+  timestamp: string;
+  location: string;
+  coordinates: { lat: number; lng: number };
+  enterpriseId: string;
+  enterpriseName: string;
+  slaDeadline: string;
+  assignedTeam?: string;
+  assignedAt?: string;
+  offlineStatus?: 'synced' | 'pending' | 'local';
+  timeline: {
+    id: string;
+    status: string;
+    timestamp: string;
+    note: string;
+    userName: string;
+    photos?: string[];
+    isOffline?: boolean;
+  }[];
+  aiSuggestion?: {
+    steps: string[];
+    citations: {
+      id: string;
+      title: string;
+      url: string;
+      reference: string;
+    }[];
+    confidence: number;
+    refusalMessage?: string;
+  };
+  sopSnapshot?: {
+    sopId: string;
+    sopTitle: string;
+    versionId: string;
+    versionNumber: string;
+    content: string;
+  };
+}
+
+export interface SOPAuditEntry {
+  id: string;
+  userId: string;
+  userName: string;
+  action: string;
+  contentChange: string;
+  reason: string;
+  timestamp: string;
+}
+
+export interface SOPVersion {
+  id: string;
+  version: string;
+  content: string;
+  status: 'active' | 'archived';
+  createdBy: string;
+  createdAt: string;
+  reason?: string;
+  auditLog: SOPAuditEntry[];
+}
+
+export interface SOP {
+  id: string;
+  code: string;
+  title: string;
+  category: 'fire' | 'accident' | 'leak' | 'other';
+  activeVersionId: string;
+  versions: SOPVersion[];
+  aiSyncStatus: 'synced' | 'syncing' | 'dlq' | 'failed';
+  lastSyncAt?: string;
+  optimisticLockVersion: number;
+}
+
+export interface TrainingCertificate {
+  id: string;
+  personnelName: string;
+  personnelId: string;
+  enterpriseId: string;
+  enterpriseName: string;
+  certificateType: string;
+  issueDate: string;
+  expiryDate: string;
+  evidenceUrl?: string;
+  status: 'valid' | 'expiring' | 'expired';
+  alertSent?: boolean;
+  ticketCreated?: boolean;
+}
+
+export interface SafetyReport {
+  id: string;
+  title: string;
+  type: 'incident' | 'prevention' | 'training' | 'compliance';
+  format: 'pdf' | 'excel';
+  createdAt: string;
+  createdBy: string;
+  enterpriseId?: string;
+  url: string;
+  filters: {
+    startDate: string;
+    endDate: string;
+    [key: string]: any;
+  };
+  status: 'ready' | 'processing' | 'failed';
+  watermark?: string;
+}
+
+export interface ReportSchedule {
+  id: string;
+  title: string;
+  reportType: SafetyReport['type'];
+  format: SafetyReport['format'];
+  frequency: 'daily' | 'weekly' | 'monthly';
+  recipients: {
+    type: 'email' | 'zalo';
+    address: string;
+  }[];
+  lastRun?: string;
+  nextRun: string;
+  status: 'active' | 'paused' | 'retry_dlq';
+  retryCount: number;
+}
+
+export interface ReportAuditLog {
+  id: string;
+  userId: string;
+  userName: string;
+  ipAddress: string;
+  timestamp: string;
+  action: 'export' | 'download' | 'schedule_create' | 'schedule_update';
+  reportName: string;
+  parameters: string;
+  fileName: string;
+}
+
+export interface TelemetryData {
+  id: string;
+  stationId: string;
+  timestamp: string;
+  metrics: {
+    bod?: number | null;
+    cod?: number | null;
+    tss?: number | null;
+    ph?: number | null;
+    temp?: number | null;
+  };
+}
+
+export interface ThresholdConfig {
+  stationId: string;
+  metrics: {
+    [key: string]: {
+      min: number;
+      max: number;
+      unit: string;
+      label: string;
+    };
+  };
+}
 
 export interface MasterDataItem {
   id: string;

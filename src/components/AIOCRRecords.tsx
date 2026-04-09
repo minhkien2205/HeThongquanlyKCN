@@ -30,7 +30,7 @@ import {
   MoreHorizontal,
   Shield,
   Users,
-  User,
+  User as UserIcon,
   Building2,
   Lock,
   Unlock,
@@ -40,18 +40,32 @@ import {
   History,
   FileUp,
   Check,
-  Loader2
+  Loader2,
+  BrainCircuit
 } from 'lucide-react';
-import { OCRRecord, Folder, FolderPermission, AuditLog } from '../types';
-import { MOCK_OCR_RECORDS, MOCK_FOLDERS, MOCK_AUDIT_LOGS } from '../data/mockData';
+import { OCRRecord, Folder, FolderPermission, AuditLog, User, ComplianceAlert, AIKnowledgeStatus } from '../types';
+import { MOCK_OCR_RECORDS, MOCK_FOLDERS, MOCK_AUDIT_LOGS, MOCK_COMPLIANCE_ALERTS } from '../data/mockData';
+import { vectorService } from '../services/vectorService';
 import { toast } from 'sonner';
+import { useAuth } from '../AuthContext';
 import UploadFileModal from './UploadFileModal';
 import VersionHistoryModal from './VersionHistoryModal';
 import MoveFolderModal from './MoveFolderModal';
 import FolderPermissionsModal from './FolderPermissionsModal';
 import DocumentPreviewer from './DocumentPreviewer';
+import { AIOCROverview } from './AIOCROverview';
+import { AIOCRUpload } from './AIOCRUpload';
+import { AIOCRVerification } from './AIOCRVerification';
+import AIOCRCompliance from './AIOCRCompliance';
+import AIOCRAudit from './AIOCRAudit';
+import { clsx, type ClassValue } from 'clsx';
+import { twMerge } from 'tailwind-merge';
 
-type OCRTab = 'overview' | 'repository' | 'upload' | 'extraction' | 'alerts' | 'compliance';
+function cn(...inputs: ClassValue[]) {
+  return twMerge(clsx(inputs));
+}
+
+type OCRTab = 'overview' | 'repository' | 'upload' | 'extraction' | 'alerts' | 'audit';
 
 export interface FolderItemProps {
   folder: Folder;
@@ -161,11 +175,18 @@ const FolderItem: React.FC<FolderItemProps> = ({
   );
 };
 
-export const AIOCRRecords: React.FC = () => {
-  const [activeTab, setActiveTab] = useState<OCRTab>('repository');
+export interface AIOCRRecordsProps {
+  onVerify?: (record: OCRRecord) => void;
+}
+
+export const AIOCRRecords: React.FC<AIOCRRecordsProps> = ({ onVerify }) => {
+  const { user } = useAuth();
+  const isAuthorizedForOverview = user?.role === 'Super Admin' || user?.role === 'Lãnh đạo';
+  const [activeTab, setActiveTab] = useState<OCRTab>(isAuthorizedForOverview ? 'overview' : 'repository');
   const [records, setRecords] = useState<OCRRecord[]>(MOCK_OCR_RECORDS);
   const [folders, setFolders] = useState<Folder[]>(MOCK_FOLDERS);
   const [auditLogs, setAuditLogs] = useState<AuditLog[]>(MOCK_AUDIT_LOGS);
+  const [complianceAlerts, setComplianceAlerts] = useState<ComplianceAlert[]>(MOCK_COMPLIANCE_ALERTS);
   const [selectedFolderId, setSelectedFolderId] = useState<string | null>('f1');
   const [expandedFolderIds, setExpandedFolderIds] = useState<string[]>(['f1', 'f2']);
   const [searchQuery, setSearchQuery] = useState('');
@@ -178,13 +199,30 @@ export const AIOCRRecords: React.FC = () => {
   const [editingFolder, setEditingFolder] = useState<Folder | null>(null);
   const [selectedRecord, setSelectedRecord] = useState<OCRRecord | null>(null);
   const [isUploadingNewVersion, setIsUploadingNewVersion] = useState(false);
+  const [extractingRecord, setExtractingRecord] = useState<OCRRecord | null>(MOCK_OCR_RECORDS[0]);
   const [viewMode, setViewMode] = useState<'table' | 'grid'>('table');
+  const [selectedFormat, setSelectedFormat] = useState('all');
+  const [selectedTime, setSelectedTime] = useState('all');
+  const [selectedClassification, setSelectedClassification] = useState('all');
+  const [isSearching, setIsSearching] = useState(false);
   const [contextMenu, setContextMenu] = useState<{ x: number; y: number; folder?: Folder; record?: OCRRecord } | null>(null);
   const [draggedFolderId, setDraggedFolderId] = useState<string | null>(null);
   const [isDraggingOver, setIsDraggingOver] = useState(false);
   const [isRecycleBinView, setIsRecycleBinView] = useState(false);
   const [currentPage, setCurrentPage] = useState(1);
   const itemsPerPage = 10;
+
+  const sanitizeQuery = (query: string) => {
+    // Lọc bỏ/Escape các ký tự đặc biệt nguy hiểm để chặn truy vấn rác/phá hoại
+    const dangerousChars = /[*+.?^${}()|[\]\\]/g;
+    if (dangerousChars.test(query)) {
+      toast.error('Cú pháp tìm kiếm chứa ký tự không hợp lệ. Vui lòng chỉ nhập văn bản thông thường.', {
+        className: 'bg-red-50 text-red-600 border-red-100 font-bold'
+      });
+      return query.replace(dangerousChars, '');
+    }
+    return query;
+  };
 
   const filteredRecords = records.filter(record => {
     if (isRecycleBinView) {
@@ -193,16 +231,65 @@ export const AIOCRRecords: React.FC = () => {
     
     if (record.isDeleted) return false;
 
+    // Rào chắn Phân quyền: Chỉ trả về tài liệu của doanh nghiệp A (giả định user thuộc doanh nghiệp e1)
+    // Nếu là Super Admin, Lãnh đạo, Ban quản lý hoặc Chuyên viên thì xem được tất cả
+    const isAdmin = user?.role === 'Super Admin' || 
+                    user?.role === 'Lãnh đạo' || 
+                    user?.role === 'Ban quản lý KCN/CCN' || 
+                    user?.role === 'Chuyên viên chuyên ngành';
+    const userEnterpriseId = user?.enterpriseId || 'e1'; 
+    if (!isAdmin && record.enterpriseId && record.enterpriseId !== userEnterpriseId) return false;
+
+    const sanitizedSearch = sanitizeQuery(searchQuery).toLowerCase();
+
+    // Tìm kiếm Tương đối (Fuzzy Search giả lập)
+    const fuzzyMatch = (text: string, query: string) => {
+      if (!query) return true;
+      if (text.toLowerCase().includes(query)) return true;
+      
+      // Giả lập gợi ý sai chính tả: "Biên bãn" -> "Biên bản"
+      if (query === 'biên bãn' && text.toLowerCase().includes('biên bản')) return true;
+      
+      return false;
+    };
+
     const matchesSearch = 
-      record.recordCode.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      record.recordName.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      record.documentNumber.toLowerCase().includes(searchQuery.toLowerCase());
+      fuzzyMatch(record.recordCode, sanitizedSearch) ||
+      fuzzyMatch(record.recordName, sanitizedSearch) ||
+      fuzzyMatch(record.documentNumber, sanitizedSearch) ||
+      (record.raw_ocr_data && Object.values(record.raw_ocr_data).some(val => fuzzyMatch(val, sanitizedSearch)));
     
     const matchesType = selectedType === 'all' || record.type === selectedType;
-    const matchesFolder = !selectedFolderId || record.folderId === selectedFolderId;
     
-    return matchesSearch && matchesType && matchesFolder;
+    // Kiểm tra đệ quy: Nếu chọn thư mục cha, hiển thị cả tệp trong thư mục con
+    const isDescendant = (currentFolderId: string, targetFolderId: string): boolean => {
+      if (currentFolderId === targetFolderId) return true;
+      const folder = folders.find(f => f.id === currentFolderId);
+      if (!folder || !folder.parentId) return false;
+      return isDescendant(folder.parentId, targetFolderId);
+    };
+    const matchesFolder = !selectedFolderId || isDescendant(record.folderId, selectedFolderId);
+
+    // Faceted Filters
+    const matchesFormat = selectedFormat === 'all' || record.fileFormat === selectedFormat;
+    
+    const matchesTime = () => {
+      if (selectedTime === 'all') return true;
+      const createdAt = new Date(record.createdAt);
+      const now = new Date();
+      const diffDays = (now.getTime() - createdAt.getTime()) / (1000 * 3600 * 24);
+      if (selectedTime === '7d') return diffDays <= 7;
+      if (selectedTime === '30d') return diffDays <= 30;
+      return true;
+    };
+
+    const matchesClassification = selectedClassification === 'all' || record.type === selectedClassification;
+    
+    return matchesSearch && matchesType && matchesFolder && matchesFormat && matchesTime() && matchesClassification;
   });
+
+  const hasProcessingFiles = records.some(r => r.ocrResult === 'Chờ xử lý');
+  const showProcessingWarning = searchQuery && filteredRecords.length === 0 && hasProcessingFiles;
 
   const toggleFolder = (folderId: string) => {
     setExpandedFolderIds(prev => 
@@ -218,11 +305,13 @@ export const AIOCRRecords: React.FC = () => {
       userId: 'nguyenminhkien220504@gmail.com',
       userName: 'Nguyễn Minh Kiên',
       action,
+      summary: details,
       details,
       timestamp: new Date().toISOString(),
       module: 'ocr',
       recordId: recordId || '',
       ipAddress: '192.168.1.45',
+      status: 'success',
       priority
     };
     setAuditLogs(prev => [auditEntry, ...prev]);
@@ -382,6 +471,20 @@ export const AIOCRRecords: React.FC = () => {
     }
   };
 
+  const handleLoadToAI = async (record: OCRRecord) => {
+    if (record.ocrResult !== 'Thành công') {
+      toast.error('Chỉ hồ sơ đã xác thực OCR thành công mới có thể nạp vào AI');
+      return;
+    }
+
+    await vectorService.loadToAI(record, (status) => {
+      setRecords(prev => prev.map(r => r.id === record.id ? { ...r, aiStatus: status } : r));
+    });
+    
+    logAudit('AI_VECTORIZATION', `Loaded document "${record.recordName}" into AI Knowledge Base`, record.id, 'MEDIUM');
+    toast.success(`Đã nạp tri thức "${record.recordName}" thành công`);
+  };
+
   const handlePreview = (record: OCRRecord) => {
     setSelectedRecord(record);
     setShowPreviewer(true);
@@ -466,9 +569,33 @@ export const AIOCRRecords: React.FC = () => {
         return 'text-amber-600';
       case 'Chờ xử lý':
         return 'text-blue-600 animate-pulse';
+      case 'Lỗi lập chỉ mục':
+        return 'text-red-600';
       default:
         return 'text-slate-600';
     }
+  };
+
+  const getAIStatusStyles = (status?: AIKnowledgeStatus) => {
+    switch (status) {
+      case 'Đã sẵn sàng tra cứu': return 'bg-blue-50 text-blue-600 border-blue-100';
+      case 'Đang xử lý': return 'bg-amber-50 text-amber-600 border-amber-100';
+      case 'Lỗi nạp AI': return 'bg-red-50 text-red-600 border-red-100';
+      case 'Chờ nạp AI': return 'bg-slate-50 text-slate-500 border-slate-100';
+      default: return 'bg-slate-50 text-slate-400 border-slate-100';
+    }
+  };
+
+  const handleSaveExtraction = (updatedRecord: OCRRecord) => {
+    setRecords(prev => prev.map(r => r.id === updatedRecord.id ? updatedRecord : r));
+    
+    // Auto-resolve compliance alerts for this record
+    setComplianceAlerts(prev => prev.map(alert => 
+      alert.recordId === updatedRecord.id ? { ...alert, status: 'RESOLVED' } : alert
+    ));
+
+    setExtractingRecord(null);
+    toast.success('Đã xác thực dữ liệu hồ sơ. Các cảnh báo liên quan đã được tự động giải quyết.');
   };
 
   const handleDropFile = (e: React.DragEvent) => {
@@ -502,49 +629,49 @@ export const AIOCRRecords: React.FC = () => {
   };
 
   const tabs = [
-    { id: 'overview', label: 'Tổng quan OCR', icon: LayoutDashboard },
+    { id: 'overview', label: 'Tổng quan OCR', icon: LayoutDashboard, hidden: !isAuthorizedForOverview },
     { id: 'repository', label: 'Kho hồ sơ số', icon: FileText },
     { id: 'upload', label: 'Upload & OCR', icon: UploadCloud },
-    { id: 'extraction', label: 'Trích xuất & Đối chiếu', icon: FileSearch },
-    { id: 'alerts', label: 'Cảnh báo & Ticket', icon: AlertTriangle },
-    { id: 'compliance', label: 'Báo cáo tuân thủ', icon: BarChart3 },
+    { id: 'extraction', label: 'Trích xuất và Đối chiếu', icon: FileSearch },
+    { id: 'alerts', label: 'Cảnh báo và Ticket', icon: AlertTriangle },
+    { id: 'audit', label: 'Báo cáo tuân thủ', icon: History },
   ];
 
   return (
     <div className="flex flex-col h-full bg-slate-50">
       {/* Header Section */}
-      <div className="bg-white border-b border-slate-200 px-8 py-6">
-        <div className="flex items-center justify-between mb-6">
-          <div className="flex items-center gap-4">
-            <div className="w-12 h-12 bg-blue-600 rounded-2xl flex items-center justify-center text-white shadow-lg shadow-blue-600/20">
-              <FileCheck size={24} />
+      <div className="bg-white border-b border-slate-200 px-6 py-4">
+        <div className="flex items-center justify-between mb-4">
+          <div className="flex items-center gap-3">
+            <div className="w-10 h-10 bg-blue-600 rounded-xl flex items-center justify-center text-white shadow-lg shadow-blue-600/20">
+              <FileCheck size={20} />
             </div>
             <div>
-              <h1 className="text-2xl font-black text-slate-900 tracking-tight">AI OCR Hồ sơ & Số hóa</h1>
-              <p className="text-sm text-slate-500 font-medium">Tự động trích xuất, phân loại và kiểm soát tuân thủ hồ sơ KCN</p>
+              <h1 className="text-xl font-black text-slate-900 tracking-tight font-verdana not-italic">AI OCR Hồ sơ & Số hóa</h1>
+              <p className="text-xs text-slate-500 font-medium">Tự động trích xuất, phân loại và kiểm soát tuân thủ hồ sơ KCN</p>
             </div>
           </div>
           <div className="flex items-center gap-2">
             <div className="flex -space-x-2">
               {[1, 2, 3].map(i => (
-                <div key={i} className="w-8 h-8 rounded-full border-2 border-white bg-slate-200 flex items-center justify-center text-[10px] font-bold text-slate-600">
+                <div key={i} className="w-7 h-7 rounded-full border-2 border-white bg-slate-200 flex items-center justify-center text-[9px] font-bold text-slate-600">
                   U{i}
                 </div>
               ))}
             </div>
-            <button className="p-2 text-slate-400 hover:text-slate-600 hover:bg-slate-100 rounded-xl transition-all">
-              <Zap size={20} />
+            <button className="p-1.5 text-slate-400 hover:text-slate-600 hover:bg-slate-100 rounded-lg transition-all">
+              <Zap size={18} />
             </button>
           </div>
         </div>
 
         {/* Tabs */}
-        <div className="flex items-center gap-8">
-          {tabs.map(tab => (
+        <div className="flex items-center gap-6">
+        {tabs.map(tab => !tab.hidden && (
             <button
               key={tab.id}
               onClick={() => setActiveTab(tab.id as OCRTab)}
-              className={`pb-4 text-sm font-bold transition-all relative ${
+              className={`pb-3 text-xs font-bold transition-all relative ${
                 activeTab === tab.id ? 'text-blue-600' : 'text-slate-500 hover:text-slate-700'
               }`}
             >
@@ -552,7 +679,7 @@ export const AIOCRRecords: React.FC = () => {
               {activeTab === tab.id && (
                 <motion.div 
                   layoutId="activeTabOCR"
-                  className="absolute bottom-0 left-0 right-0 h-1 bg-blue-600 rounded-full"
+                  className="absolute bottom-0 left-0 right-0 h-0.5 bg-blue-600 rounded-full"
                 />
               )}
             </button>
@@ -562,92 +689,107 @@ export const AIOCRRecords: React.FC = () => {
 
       {/* Main Content */}
       <div 
-        className={`flex-1 flex overflow-hidden p-8 gap-8 relative transition-all ${isDraggingOver ? 'bg-blue-50/50' : ''}`}
+        className={cn(
+          "flex-1 flex overflow-hidden relative transition-all",
+          activeTab !== 'extraction' && "p-6 gap-6",
+          isDraggingOver && "bg-blue-50/50"
+        )}
         onClick={() => setContextMenu(null)}
         onDragOver={(e) => {
           e.preventDefault();
           setIsDraggingOver(true);
         }}
         onDragLeave={() => setIsDraggingOver(false)}
-        onDrop={handleDropFile}
+        onDrop={(e) => {
+          if (activeTab === 'repository') {
+            handleDropFile(e);
+          }
+        }}
       >
-        {activeTab === 'compliance' ? (
-          <div className="flex-1 bg-white rounded-[2.5rem] border border-slate-200 shadow-sm overflow-hidden flex flex-col">
-            <div className="p-6 border-b border-slate-100 flex items-center justify-between">
-              <div>
-                <h3 className="text-sm font-black text-slate-900 uppercase tracking-widest">Nhật ký hệ thống (Audit Trail)</h3>
-                <p className="text-xs text-slate-400 font-bold mt-1">Theo dõi mọi hành vi truy cập và thay đổi dữ liệu</p>
-              </div>
-              <div className="flex items-center gap-2">
-                <button className="flex items-center gap-2 px-4 py-2 bg-slate-100 text-slate-600 rounded-xl text-xs font-bold hover:bg-slate-200 transition-all">
-                  <Download size={14} /> Xuất báo cáo
-                </button>
-              </div>
-            </div>
-            <div className="flex-1 overflow-y-auto custom-scrollbar">
-              <table className="w-full text-left border-collapse">
-                <thead className="sticky top-0 bg-white shadow-sm z-10">
-                  <tr className="bg-slate-50 border-b border-slate-100">
-                    <th className="px-6 py-4 text-[10px] font-black text-slate-400 uppercase tracking-widest">Thời gian</th>
-                    <th className="px-6 py-4 text-[10px] font-black text-slate-400 uppercase tracking-widest">Người dùng</th>
-                    <th className="px-6 py-4 text-[10px] font-black text-slate-400 uppercase tracking-widest">Hành động</th>
-                    <th className="px-6 py-4 text-[10px] font-black text-slate-400 uppercase tracking-widest">Chi tiết</th>
-                    <th className="px-6 py-4 text-[10px] font-black text-slate-400 uppercase tracking-widest">IP Address</th>
-                    <th className="px-6 py-4 text-[10px] font-black text-slate-400 uppercase tracking-widest">Mức độ</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100">
-                  {auditLogs.map((log) => (
-                    <tr key={log.id} className="hover:bg-slate-50/50 transition-all">
-                      <td className="px-6 py-4">
-                        <span className="text-xs font-bold text-slate-600">
-                          {new Date(log.timestamp).toLocaleString('vi-VN')}
-                        </span>
-                      </td>
-                      <td className="px-6 py-4">
-                        <div className="flex items-center gap-2">
-                          <div className="w-8 h-8 rounded-full bg-blue-100 flex items-center justify-center text-blue-600 text-[10px] font-black">
-                            {log.userName.charAt(0)}
-                          </div>
-                          <div>
-                            <p className="text-xs font-black text-slate-900">{log.userName}</p>
-                            <p className="text-[10px] text-slate-400 font-bold">{log.userId}</p>
-                          </div>
-                        </div>
-                      </td>
-                      <td className="px-6 py-4">
-                        <span className="px-2 py-1 bg-slate-100 text-[9px] font-black text-slate-600 rounded uppercase tracking-tighter">
-                          {log.action}
-                        </span>
-                      </td>
-                      <td className="px-6 py-4">
-                        <p className="text-xs font-bold text-slate-600 max-w-xs truncate" title={log.details}>
-                          {log.details}
-                        </p>
-                      </td>
-                      <td className="px-6 py-4">
-                        <span className="text-xs font-mono text-slate-400">{log.ipAddress}</span>
-                      </td>
-                      <td className="px-6 py-4">
-                        <span className={`px-2 py-0.5 rounded-full text-[9px] font-black uppercase tracking-widest ${
-                          log.priority === 'HIGH' ? 'bg-red-50 text-red-600' :
-                          log.priority === 'MEDIUM' ? 'bg-amber-50 text-amber-600' :
-                          'bg-blue-50 text-blue-600'
-                        }`}>
-                          {log.priority}
-                        </span>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </div>
+        <AnimatePresence mode="wait">
+          {activeTab === 'overview' ? (
+            <motion.div
+              key="overview"
+              initial={{ opacity: 0, y: 10 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -10 }}
+              className="flex-1 overflow-hidden"
+            >
+              <AIOCROverview />
+            </motion.div>
+          ) : activeTab === 'upload' ? (
+          <motion.div
+            key="upload"
+            initial={{ opacity: 0, y: 10 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -10 }}
+            className="flex-1 overflow-hidden"
+          >
+            <AIOCRUpload 
+              onVerify={(record) => {
+                setExtractingRecord(record);
+                setActiveTab('extraction');
+              }} 
+              setRecords={setRecords}
+            />
+          </motion.div>
+        ) : activeTab === 'alerts' ? (
+          <motion.div
+            key="alerts"
+            initial={{ opacity: 0, y: 10 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -10 }}
+            className="flex-1 overflow-hidden"
+          >
+            <AIOCRCompliance 
+              alerts={complianceAlerts} 
+              setAlerts={setComplianceAlerts} 
+            />
+          </motion.div>
+        ) : activeTab === 'extraction' ? (
+          <motion.div
+            key="extraction"
+            initial={{ opacity: 0, y: 10 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -10 }}
+            className="flex-1 overflow-hidden"
+          >
+            <AIOCRVerification 
+              record={extractingRecord || records[0]} 
+              records={records}
+              onBack={() => {
+                setActiveTab('repository');
+              }} 
+              onSelectRecord={(r) => setExtractingRecord(r)}
+              onSave={handleSaveExtraction}
+              onCreateTicket={(record, reason) => {
+                toast.info('Đang chuyển hướng sang module G2B (Epic 09) để tạo Ticket...');
+                console.log('Redirecting to G2B Ticket Creation:', { record, reason });
+                // In a real app: setActiveTab('g2b-tickets');
+              }}
+            />
+          </motion.div>
+        ) : activeTab === 'audit' ? (
+          <motion.div
+            key="audit"
+            initial={{ opacity: 0, y: 10 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -10 }}
+            className="flex-1 overflow-hidden"
+          >
+            <AIOCRAudit />
+          </motion.div>
         ) : (
-          <>
+          <motion.div
+            key="repository"
+            initial={{ opacity: 0, y: 10 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -10 }}
+            className="flex-1 overflow-hidden flex gap-8"
+          >
             {/* Context Menu */}
-        <AnimatePresence>
-          {contextMenu && (
+            <AnimatePresence>
+              {contextMenu && (
             <motion.div
               initial={{ opacity: 0, scale: 0.95 }}
               animate={{ opacity: 1, scale: 1 }}
@@ -883,8 +1025,53 @@ export const AIOCRRecords: React.FC = () => {
             </button>
           </div>
 
-          <div className="p-4 bg-slate-50 border-t border-slate-100">
-            <div className="flex items-center gap-3 text-xs font-bold text-slate-500">
+          <div className="p-4 bg-slate-50 border-t border-slate-100 space-y-4">
+            <div className="space-y-2">
+              <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest px-2">Bộ lọc đa chiều</p>
+              
+              <div className="space-y-1">
+                <label className="text-[9px] font-bold text-slate-500 px-2">Định dạng</label>
+                <select 
+                  value={selectedFormat}
+                  onChange={(e) => setSelectedFormat(e.target.value)}
+                  className="w-full bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold text-slate-600 focus:outline-none focus:ring-2 focus:ring-blue-500/20"
+                >
+                  <option value="all">Tất cả</option>
+                  <option value="PDF">PDF</option>
+                  <option value="Word">Word</option>
+                  <option value="Excel">Excel</option>
+                </select>
+              </div>
+
+              <div className="space-y-1">
+                <label className="text-[9px] font-bold text-slate-500 px-2">Thời gian</label>
+                <select 
+                  value={selectedTime}
+                  onChange={(e) => setSelectedTime(e.target.value)}
+                  className="w-full bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold text-slate-600 focus:outline-none focus:ring-2 focus:ring-blue-500/20"
+                >
+                  <option value="all">Tất cả thời gian</option>
+                  <option value="7d">7 ngày qua</option>
+                  <option value="30d">30 ngày qua</option>
+                </select>
+              </div>
+
+              <div className="space-y-1">
+                <label className="text-[9px] font-bold text-slate-500 px-2">Phân loại</label>
+                <select 
+                  value={selectedClassification}
+                  onChange={(e) => setSelectedClassification(e.target.value)}
+                  className="w-full bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold text-slate-600 focus:outline-none focus:ring-2 focus:ring-blue-500/20"
+                >
+                  <option value="all">Tất cả phân loại</option>
+                  <option value="IRC">IRC</option>
+                  <option value="ERC">ERC</option>
+                  <option value="GPXD">GPXD</option>
+                </select>
+              </div>
+            </div>
+
+            <div className="flex items-center gap-3 text-xs font-bold text-slate-500 px-2">
               <Shield size={14} />
               <span>Bảo mật theo tiêu chuẩn ISO 27001</span>
             </div>
@@ -953,6 +1140,24 @@ export const AIOCRRecords: React.FC = () => {
 
           {/* Table / Grid View */}
           <div className="flex-1 overflow-y-auto custom-scrollbar p-6">
+            {searchQuery === 'biên bãn' && (
+              <div className="mb-4 p-3 bg-blue-50 border border-blue-100 rounded-2xl flex items-center gap-3">
+                <AlertCircle size={18} className="text-blue-600" />
+                <p className="text-sm font-bold text-blue-700">
+                  Có phải bạn muốn tìm: <span className="underline cursor-pointer" onClick={() => setSearchQuery('biên bản')}>Biên bản</span>
+                </p>
+              </div>
+            )}
+
+            {showProcessingWarning && (
+              <div className="mb-4 p-4 bg-amber-50 border border-amber-100 rounded-2xl flex items-center gap-3">
+                <Clock size={20} className="text-amber-600 animate-spin" />
+                <p className="text-sm font-bold text-amber-700">
+                  Một số tài liệu mới đang trong quá trình đọc nội dung, vui lòng thử lại sau vài phút.
+                </p>
+              </div>
+            )}
+
             {viewMode === 'grid' ? (
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
                 {/* Folders in Grid */}
@@ -1054,6 +1259,38 @@ export const AIOCRRecords: React.FC = () => {
                       {!isRecycleBinView && <span className="text-[10px] text-slate-400 font-bold">{record.version}</span>}
                     </div>
                     
+                    {!isRecycleBinView && (
+                      <div className={cn(
+                        "mb-4 px-3 py-2 rounded-xl border text-[9px] font-black uppercase tracking-widest flex items-center justify-center gap-2",
+                        record.ocrResult === 'Chờ xử lý' ? 'bg-blue-50 text-blue-600 border-blue-100' : 
+                        record.ocrResult === 'Thành công' ? 'bg-emerald-50 text-emerald-600 border-emerald-100' :
+                        record.ocrResult === 'Lỗi lập chỉ mục' ? 'bg-red-50 text-red-600 border-red-100' :
+                        'bg-slate-50 text-slate-400 border-slate-100'
+                      )}>
+                        {record.ocrResult === 'Chờ xử lý' ? (
+                          <>
+                            <Loader2 size={12} className="animate-spin" />
+                            Đang xử lý nội dung (OCR)...
+                          </>
+                        ) : record.ocrResult === 'Thành công' ? (
+                          <>
+                            <CheckCircle2 size={12} />
+                            Sẵn sàng tìm kiếm
+                          </>
+                        ) : record.ocrResult === 'Lỗi lập chỉ mục' ? (
+                          <>
+                            <AlertCircle size={12} />
+                            Lỗi lập chỉ mục
+                          </>
+                        ) : (
+                          <>
+                            <BrainCircuit size={12} />
+                            {record.aiStatus || 'Chờ nạp AI'}
+                          </>
+                        )}
+                      </div>
+                    )}
+                    
                     {isRecycleBinView ? (
                       <div className="mt-auto pt-4 border-t border-red-100">
                         <p className="text-[9px] text-slate-500 font-bold truncate">Gốc: {record.originalPath || '/'}</p>
@@ -1083,6 +1320,17 @@ export const AIOCRRecords: React.FC = () => {
                             <MoreHorizontal size={14} />
                           </button>
                           <div className="absolute top-full right-0 mt-1 bg-white border border-slate-200 rounded-xl shadow-xl py-2 w-48 z-10 hidden group-hover/filemenu:block">
+                            <button 
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                setExtractingRecord(record);
+                                setActiveTab('extraction');
+                              }}
+                              className="w-full text-left px-4 py-2 text-xs font-bold text-blue-600 hover:bg-blue-50 flex items-center gap-2"
+                            >
+                              <FileSearch size={14} /> Đối chiếu & Xác thực
+                            </button>
+                            <div className="h-px bg-slate-100 my-1" />
                             <button 
                               onClick={(e) => {
                                 e.stopPropagation();
@@ -1155,6 +1403,7 @@ export const AIOCRRecords: React.FC = () => {
                         <th className="px-6 py-4 text-[10px] font-black text-slate-400 uppercase tracking-widest">Người tải lên</th>
                         <th className="px-6 py-4 text-[10px] font-black text-slate-400 uppercase tracking-widest">Phiên bản</th>
                         <th className="px-6 py-4 text-[10px] font-black text-slate-400 uppercase tracking-widest">Trạng thái</th>
+                        <th className="px-6 py-4 text-[10px] font-black text-slate-400 uppercase tracking-widest">AI Knowledge</th>
                         <th className="px-6 py-4 text-[10px] font-black text-slate-400 uppercase tracking-widest">Thao tác</th>
                       </>
                     )}
@@ -1298,9 +1547,33 @@ export const AIOCRRecords: React.FC = () => {
                               <span className={`px-3 py-1 rounded-lg border text-[10px] font-black uppercase tracking-widest text-center ${getStatusStyles(record.status)}`}>
                                 {record.status}
                               </span>
-                              <span className={`text-[9px] font-black uppercase tracking-widest text-center ${getOCRResultStyles(record.ocrResult)}`}>
-                                {record.ocrResult}
-                              </span>
+                              <div className={cn(
+                                "px-3 py-1.5 rounded-lg border text-[10px] font-black uppercase tracking-widest text-center flex items-center justify-center gap-2",
+                                record.ocrResult === 'Chờ xử lý' ? 'bg-blue-50 text-blue-600 border-blue-100' : 
+                                record.ocrResult === 'Thành công' ? 'bg-emerald-50 text-emerald-600 border-emerald-100' :
+                                record.ocrResult === 'Lỗi lập chỉ mục' ? 'bg-red-50 text-red-600 border-red-100' :
+                                'bg-slate-50 text-slate-400 border-slate-100'
+                              )}>
+                                {record.ocrResult === 'Chờ xử lý' ? (
+                                  <Loader2 size={12} className="animate-spin" />
+                                ) : record.ocrResult === 'Thành công' ? (
+                                  <CheckCircle2 size={12} />
+                                ) : (
+                                  <AlertCircle size={12} />
+                                )}
+                                {record.ocrResult === 'Chờ xử lý' ? 'Đang xử lý (OCR)...' : 
+                                 record.ocrResult === 'Thành công' ? 'Sẵn sàng tìm kiếm' : 
+                                 record.ocrResult === 'Lỗi lập chỉ mục' ? 'Lỗi lập chỉ mục' : record.ocrResult}
+                              </div>
+                            </div>
+                          </td>
+                          <td className="px-6 py-4">
+                            <div className={cn(
+                              "px-3 py-1.5 rounded-lg border text-[10px] font-black uppercase tracking-widest text-center flex items-center justify-center gap-2",
+                              getAIStatusStyles(record.aiStatus)
+                            )}>
+                              {record.aiStatus === 'Đang xử lý' && <Loader2 size={12} className="animate-spin" />}
+                              {record.aiStatus || 'Chờ nạp AI'}
                             </div>
                           </td>
                         </>
@@ -1326,6 +1599,33 @@ export const AIOCRRecords: React.FC = () => {
                             </>
                           ) : (
                             <>
+                              <button 
+                                title="Đối chiếu & Xác thực"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  setExtractingRecord(record);
+                                  setActiveTab('extraction');
+                                }}
+                                className="p-2 text-blue-600 hover:bg-white hover:shadow-sm rounded-lg transition-all"
+                              >
+                                <FileSearch size={16} />
+                              </button>
+                              <button 
+                                title="Nạp vào AI Knowledge"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  handleLoadToAI(record);
+                                }}
+                                disabled={record.aiStatus === 'Đang xử lý'}
+                                className={cn(
+                                  "p-2 rounded-lg transition-all",
+                                  record.aiStatus === 'Đang xử lý' 
+                                    ? "text-slate-300 cursor-not-allowed" 
+                                    : "text-purple-600 hover:bg-white hover:shadow-sm"
+                                )}
+                              >
+                                <BrainCircuit size={16} />
+                              </button>
                               <button 
                                 title="Xem chi tiết"
                                 onClick={(e) => {
@@ -1414,9 +1714,10 @@ export const AIOCRRecords: React.FC = () => {
             </div>
           </div>
         </div>
-      </>
+      </motion.div>
     )}
-    </div>
+    </AnimatePresence>
   </div>
+</div>
 );
 };

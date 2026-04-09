@@ -2,15 +2,19 @@ import React, { useState } from 'react';
 import { EnterpriseList } from './EnterpriseList';
 import { ProjectList } from './ProjectList';
 import { ProjectDashboard } from './ProjectDashboard';
-import { Enterprise, InvestmentProject } from '../types';
+import { Enterprise, InvestmentProject, IndustrialZone } from '../types';
 import { Briefcase, TrendingUp } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 
 interface EnterpriseProjectModuleProps {
   onViewEnterpriseDetail: (enterprise: Enterprise) => void;
+  onViewZoneDetail: (zone: IndustrialZone) => void;
 }
 
-export const EnterpriseProjectModule: React.FC<EnterpriseProjectModuleProps> = ({ onViewEnterpriseDetail }) => {
+export const EnterpriseProjectModule: React.FC<EnterpriseProjectModuleProps> = ({ 
+  onViewEnterpriseDetail,
+  onViewZoneDetail
+}) => {
   const [activeSubTab, setActiveSubTab] = useState<'enterprises' | 'projects'>('enterprises');
   const [selectedProject, setSelectedProject] = useState<InvestmentProject | null>(null);
   const [initialProjectMode, setInitialProjectMode] = useState<'license' | 'adjust' | undefined>(undefined);
@@ -24,6 +28,8 @@ export const EnterpriseProjectModule: React.FC<EnterpriseProjectModuleProps> = (
           setInitialProjectMode(undefined);
         }} 
         initialFormMode={initialProjectMode}
+        onViewEnterprise={onViewEnterpriseDetail}
+        onViewZone={onViewZoneDetail}
       />
     );
   }

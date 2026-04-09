@@ -52,7 +52,7 @@ import {
   ArrowRight
 } from 'lucide-react';
 import { MOCK_ROLES, MOCK_ZONES, MOCK_MASTER_DATA, MOCK_SYSTEM_CONFIG, PERMISSION_GROUPS, MOCK_SLA_RULES, MOCK_NOTIFICATION_TEMPLATES } from '../data/mockData';
-import { User, Role, RolePermission, LoginLog, MasterDataCategory, MasterDataItem, IndustrialZone, ManagementUnit, Department, SystemConfig, SLARule, NotificationTemplate } from '../types';
+import { User, Role, RolePermission, LoginLog, MasterDataCategory, MasterDataItem, IndustrialZone, ManagementUnit, Department, SystemConfig, SLARule, NotificationTemplate, AuditLog } from '../types';
 import { useAuth } from '../AuthContext';
 import { useConfig } from '../ConfigContext';
 import { toast } from 'sonner';
@@ -66,23 +66,6 @@ type AdminTab =
   | 'notification-sla'
   | 'gis-management'
   | 'security';
-
-interface AuditLog {
-  id: string;
-  user: string;
-  email?: string;
-  action: 'Thêm mới' | 'Cập nhật' | 'Xóa' | 'Phân quyền' | 'Tải xuống tài liệu' | 'Phê duyệt' | 'Đăng nhập' | string;
-  module: 'Quản lý Doanh nghiệp' | 'Quản lý KCN' | 'Tài khoản' | 'RBAC' | 'Cấu hình' | 'Báo cáo' | 'Bảo mật' | string;
-  summary: string;
-  ip: string;
-  time: string;
-  status: 'success' | 'warning' | 'error';
-  details?: {
-    field: string;
-    oldValue: any;
-    newValue: any;
-  }[];
-}
 
 interface TabItem {
   id: AdminTab;
@@ -101,6 +84,9 @@ const TABS: TabItem[] = [
   { id: 'security', label: 'Bảo mật và Audit', icon: Lock },
 ];
 
+import { auditService } from '../services/auditService';
+import { NotificationMonitoring } from './NotificationMonitoring';
+
 export const SystemAdmin: React.FC = () => {
   const { user: loggedInUser, hasPermission } = useAuth();
   const [activeTab, setActiveTab] = useState<AdminTab>('general');
@@ -108,13 +94,14 @@ export const SystemAdmin: React.FC = () => {
   const [auditLogs, setAuditLogs] = useState<AuditLog[]>([
     { 
       id: '1', 
-      user: 'Nguyễn Văn A', 
-      email: 'admin@smartipm.vn',
+      userId: 'admin-01',
+      userName: 'Nguyễn Văn A', 
+      userEmail: 'admin@smartipm.vn',
       action: 'Cập nhật', 
       module: 'Cấu hình', 
       summary: 'Cập nhật cấu hình SMTP',
-      ip: '14.232.12.45', 
-      time: '2026-03-23 10:45:12', 
+      ipAddress: '14.232.12.45', 
+      timestamp: '2026-03-23 10:45:12', 
       status: 'success',
       details: [
         { field: 'SMTP Server', oldValue: 'smtp.old.com', newValue: 'smtp.smartipm.vn' },
@@ -124,45 +111,49 @@ export const SystemAdmin: React.FC = () => {
     },
     { 
       id: '2', 
-      user: 'Trần Thị B', 
-      email: 'b.tran@gmail.com',
+      userId: 'user-02',
+      userName: 'Trần Thị B', 
+      userEmail: 'b.tran@gmail.com',
       action: 'Xóa', 
       module: 'Tài khoản', 
       summary: 'Xóa tài khoản: user_test_01',
-      ip: '14.232.12.45', 
-      time: '2026-03-23 10:30:05', 
+      ipAddress: '14.232.12.45', 
+      timestamp: '2026-03-23 10:30:05', 
       status: 'success' 
     },
     { 
       id: '3', 
-      user: 'Hệ thống', 
+      userId: 'system',
+      userName: 'Hệ thống', 
       action: 'Đăng nhập', 
       module: 'Bảo mật', 
       summary: 'Phát hiện đăng nhập lạ',
-      ip: '103.x.x.x', 
-      time: '2026-03-23 09:15:44', 
+      ipAddress: '103.x.x.x', 
+      timestamp: '2026-03-23 09:15:44', 
       status: 'warning' 
     },
     { 
       id: '4', 
-      user: 'Lê Văn C', 
-      email: 'c.le@smartipm.vn',
+      userId: 'user-03',
+      userName: 'Lê Văn C', 
+      userEmail: 'c.le@smartipm.vn',
       action: 'Tải xuống tài liệu', 
       module: 'Báo cáo', 
       summary: 'Xuất báo cáo tổng hợp KCN',
-      ip: '14.232.12.45', 
-      time: '2026-03-23 08:00:21', 
+      ipAddress: '14.232.12.45', 
+      timestamp: '2026-03-23 08:00:21', 
       status: 'success' 
     },
     { 
       id: '5', 
-      user: 'Nguyễn Văn A', 
-      email: 'admin@smartipm.vn',
+      userId: 'admin-01',
+      userName: 'Nguyễn Văn A', 
+      userEmail: 'admin@smartipm.vn',
       action: 'Phân quyền', 
       module: 'RBAC', 
       summary: 'Thay đổi quyền hạn nhóm Cán bộ',
-      ip: '14.232.12.45', 
-      time: '2026-03-23 07:45:55', 
+      ipAddress: '14.232.12.45', 
+      timestamp: '2026-03-23 07:45:55', 
       status: 'success',
       details: [
         { field: 'Quyền xem báo cáo', oldValue: 'Không có', newValue: 'Có' },
@@ -171,13 +162,14 @@ export const SystemAdmin: React.FC = () => {
     },
     { 
       id: '6', 
-      user: 'Phạm Minh D', 
-      email: 'd.pham@enterprise.vn',
+      userId: 'user-04',
+      userName: 'Phạm Minh D', 
+      userEmail: 'd.pham@enterprise.vn',
       action: 'Cập nhật', 
       module: 'Quản lý Doanh nghiệp', 
       summary: 'Sửa thông tin tài khoản Doanh nghiệp X',
-      ip: '103.x.x.x', 
-      time: '2026-03-22 15:20:10', 
+      ipAddress: '103.x.x.x', 
+      timestamp: '2026-03-22 15:20:10', 
       status: 'success',
       details: [
         { field: 'Tên người đại diện', oldValue: 'Nguyễn Văn Nam', newValue: 'Nguyễn Văn Hùng' },
@@ -185,6 +177,13 @@ export const SystemAdmin: React.FC = () => {
       ]
     },
   ]);
+
+  useEffect(() => {
+    const unsubscribe = auditService.subscribe((newLog) => {
+      setAuditLogs(prev => [newLog, ...prev]);
+    });
+    return unsubscribe;
+  }, []);
 
   // RBAC Check: Only users with 'create' or 'edit' permission for system_admin can access System Admin
   const hasAdminAccess = hasPermission('system_admin', 'view');
@@ -212,12 +211,14 @@ export const SystemAdmin: React.FC = () => {
   const addLog = (action: string, module: string, status: 'success' | 'warning' | 'error' = 'success') => {
     const newLog: AuditLog = {
       id: Math.random().toString(36).substr(2, 9),
-      user: 'Nguyễn Văn A', // Giả định user hiện tại
+      userId: loggedInUser?.id || 'unknown',
+      userName: loggedInUser?.fullName || 'Người dùng ẩn danh',
+      userEmail: loggedInUser?.email,
       action,
       module,
       summary: action,
-      ip: '14.232.x.x',
-      time: new Date().toLocaleString('sv-SE'), // YYYY-MM-DD HH:mm:ss
+      ipAddress: '14.232.x.x',
+      timestamp: new Date().toLocaleString('sv-SE'), // YYYY-MM-DD HH:mm:ss
       status
     };
     setAuditLogs(prev => [newLog, ...prev]);
@@ -1959,7 +1960,7 @@ const AccountManagement = ({ onLog, logs, zones }: { onLog: (action: string, mod
                 </div>
               ) : (
                   <AuditLogTable 
-                    logs={logs.filter(log => log.email === formData.email || log.user === formData.fullName || log.summary?.includes(formData.fullName || ''))} 
+                    logs={logs.filter(log => log.userEmail === formData.email || log.userName === formData.fullName || log.summary?.includes(formData.fullName || ''))} 
                     showFilters={false} 
                   />
                 )}
@@ -4215,12 +4216,16 @@ const ChangeDetailModal = ({ log, onClose }: { log: AuditLog, onClose: () => voi
                 Dữ liệu cũ (Old Value)
               </h4>
               <div className="space-y-2">
-                {log.details.map((detail, i) => (
+                {Array.isArray(log.details) ? log.details.map((detail, i) => (
                   <div key={i} className="p-3 bg-slate-50 rounded-xl border border-slate-100 min-h-[60px]">
                     <p className="text-[10px] font-bold text-slate-400 uppercase mb-1">{detail.field}</p>
                     <p className="text-sm text-slate-600">{detail.oldValue || <span className="italic text-slate-400">Trống</span>}</p>
                   </div>
-                ))}
+                )) : (
+                  <div className="p-3 bg-slate-50 rounded-xl border border-slate-100 min-h-[60px]">
+                    <p className="text-sm text-slate-600">{log.details}</p>
+                  </div>
+                )}
               </div>
             </div>
 
@@ -4230,7 +4235,7 @@ const ChangeDetailModal = ({ log, onClose }: { log: AuditLog, onClose: () => voi
                 Dữ liệu mới (New Value)
               </h4>
               <div className="space-y-2">
-                {log.details.map((detail, i) => {
+                {Array.isArray(log.details) ? log.details.map((detail, i) => {
                   const isChanged = detail.oldValue !== detail.newValue;
                   return (
                     <div 
@@ -4247,7 +4252,11 @@ const ChangeDetailModal = ({ log, onClose }: { log: AuditLog, onClose: () => voi
                       </p>
                     </div>
                   );
-                })}
+                }) : (
+                  <div className="p-3 bg-blue-50 rounded-xl border border-blue-100 ring-1 ring-blue-200 min-h-[60px]">
+                    <p className="text-sm font-medium text-blue-700">{log.details}</p>
+                  </div>
+                )}
               </div>
             </div>
           </div>
@@ -4280,16 +4289,16 @@ const AuditLogTable = ({ logs, showFilters = true }: { logs: AuditLog[], showFil
   const filteredLogs = useMemo(() => {
     return logs.filter(log => {
       const matchesSearch = 
-        log.user.toLowerCase().includes(searchQuery.toLowerCase()) ||
+        log.userName.toLowerCase().includes(searchQuery.toLowerCase()) ||
         log.summary.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        log.ip.includes(searchQuery);
+        log.ipAddress.includes(searchQuery);
       
       const matchesModule = moduleFilter === 'all' || log.module === moduleFilter;
       const matchesAction = actionFilter === 'all' || log.action === actionFilter;
       
       let matchesDate = true;
       if (startDate && endDate) {
-        const logDate = new Date(log.time.split(' ')[0]);
+        const logDate = new Date(log.timestamp.split(' ')[0]);
         const start = new Date(startDate);
         const end = new Date(endDate);
         matchesDate = logDate >= start && logDate <= end;
@@ -4371,15 +4380,15 @@ const AuditLogTable = ({ logs, showFilters = true }: { logs: AuditLog[], showFil
                 onClick={() => log.details && setSelectedLog(log)}
                 className={`hover:bg-slate-50/50 transition-colors group ${log.details ? 'cursor-pointer' : ''}`}
               >
-                <td className="px-6 py-3 text-xs text-slate-500 font-mono">{log.time}</td>
+                <td className="px-6 py-3 text-xs text-slate-500 font-mono">{log.timestamp}</td>
                 <td className="px-6 py-3">
                   <div className="flex items-center gap-2">
                     <div className="w-6 h-6 bg-blue-50 rounded-full flex items-center justify-center text-blue-600 font-bold text-[10px]">
-                      {log.user.charAt(0)}
+                      {log.userName.charAt(0)}
                     </div>
                     <div className="flex flex-col">
-                      <span className="text-xs font-bold text-slate-900">{log.user}</span>
-                      <span className="text-[10px] text-slate-400">{log.email}</span>
+                      <span className="text-xs font-bold text-slate-900">{log.userName}</span>
+                      <span className="text-[10px] text-slate-400">{log.userEmail}</span>
                     </div>
                   </div>
                 </td>
@@ -4429,7 +4438,7 @@ const AuditLogTable = ({ logs, showFilters = true }: { logs: AuditLog[], showFil
 };
 
 const NotificationSLASettings = ({ onLog }: { onLog: (action: string, category: string) => void }) => {
-  const [activeSubTab, setActiveSubTab] = useState<'sla' | 'templates'>('sla');
+  const [activeSubTab, setActiveSubTab] = useState<'sla' | 'templates' | 'gateway'>('sla');
   const [slaRules, setSlaRules] = useState<SLARule[]>(MOCK_SLA_RULES);
   const [templates, setTemplates] = useState<NotificationTemplate[]>(MOCK_NOTIFICATION_TEMPLATES);
   const [isModalOpen, setIsModalOpen] = useState(false);
@@ -4582,9 +4591,20 @@ const NotificationSLASettings = ({ onLog }: { onLog: (action: string, category: 
           Mẫu thông báo
           {activeSubTab === 'templates' && <motion.div layoutId="subtab" className="absolute bottom-0 left-0 right-0 h-0.5 bg-blue-600" />}
         </button>
+        <button 
+          onClick={() => setActiveSubTab('gateway')}
+          className={`px-4 py-2 text-sm font-bold transition-all relative ${activeSubTab === 'gateway' ? 'text-blue-600' : 'text-slate-500 hover:text-slate-700'}`}
+        >
+          Notification Gateway
+          {activeSubTab === 'gateway' && <motion.div layoutId="subtab" className="absolute bottom-0 left-0 right-0 h-0.5 bg-blue-600" />}
+        </button>
       </div>
 
-      <div className="flex justify-between items-center">
+      {activeSubTab === 'gateway' ? (
+        <NotificationMonitoring />
+      ) : (
+        <>
+          <div className="flex justify-between items-center">
         <h3 className="text-lg font-bold text-slate-900">
           {activeSubTab === 'sla' ? 'Danh sách quy tắc SLA' : 'Danh sách mẫu thông báo'}
         </h3>
@@ -4737,6 +4757,8 @@ const NotificationSLASettings = ({ onLog }: { onLog: (action: string, category: 
           ))}
         </div>
       )}
+    </>
+    )}
 
       {/* Modal for SLA / Template */}
       <AnimatePresence>
